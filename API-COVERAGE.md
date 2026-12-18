@@ -9,7 +9,7 @@ This index covers the public headers under `include/co` in the coost revision li
 | `assert.h` | Observe a failed runtime assertion in a child process | [crash_report](README.md#logging-and-crash-diagnostics) |
 | `atomic.h` | Count from multiple threads and update a value with compare-and-swap | [threads_and_atomics](README.md#threads-and-scheduled-jobs) |
 | `base64.h` | Round-trip binary data through Base64 | [encoding_and_hashes](README.md#system-and-low-level-utilities) |
-| `benchmark.h` | Register, run, and read the output of a microbenchmark | Pending |
+| `benchmark.h` | Compare string construction with and without reserving capacity | [benchmark_example](README.md#string-benchmark) |
 | `byte_order.h` | Convert integers between host and network byte order | [socket_tcp](README.md#loopback-sockets), [encoding_and_hashes](README.md#system-and-low-level-utilities) |
 | `clist.h` | Insert and remove elements in an intrusive list | [memory_and_containers](README.md#system-and-low-level-utilities) |
 | `closure.h` | Bind arguments and show reusable and one-shot callbacks | [coroutines_basic](README.md#coroutines) |
@@ -38,6 +38,8 @@ This index covers the public headers under `include/co` in the coost revision li
 | `tcp.h` | Run a coroutine-based TCP client and echo server | [tcp_echo](README.md#loopback-sockets) |
 | `thread.h` | Coordinate OS threads with a synchronization event | [threads_and_atomics](README.md#threads-and-scheduled-jobs) |
 | `time.h` | Measure elapsed time and format calendar time | [timers_and_jobs](README.md#threads-and-scheduled-jobs), [system_info](README.md#system-and-low-level-utilities) |
-| `unitest.h` | Run test groups and observe a failing assertion in the exit status | Pending |
+| `unitest.h` | Select test groups and observe a failed expectation in the exit status | [unitest_example](README.md#unit-tests) |
 
 The [rpc_generated and json_struct examples](README.md#rpc-and-generated-data-types) use `gen` to turn a coost `.proto` file into a service interface and a JSON data type.
+
+The [JSON service](README.md#json-service) combines `flag.h`, `co.h`, `json.h`, `log.h` and `rpc.h` in one loopback exchange.

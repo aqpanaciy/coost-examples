@@ -1,6 +1,6 @@
 # coost examples
 
-Small C++ examples for learning [coost](https://github.com/idealvin/coost) and trying its APIs in isolation. Each example will be a runnable program with a clear purpose and an expected result.
+Small C++ examples for learning [coost](https://github.com/idealvin/coost). Start with [the build instructions](#build-and-run), browse [all targets](#examples), or try the [JSON service](#json-service) to see several APIs work together.
 
 ## Development environment
 
@@ -52,8 +52,11 @@ xmake run hello_coost
 | `memory_and_containers` | Allocation, ownership and intrusive lists | Checks alignment, preserved bytes and object lifetimes |
 | `encoding_and_hashes` | Base64, hashes and network byte order | Checks known values and malformed padding |
 | `random_values` | Bounded numbers and character generation | Checks 1,000 rolls and two character sets |
+| [unitest_example](#unit-tests) | Test groups, named cases and expectations | Passes by default and returns 1 for the intentional failure |
+| [benchmark_example](#string-benchmark) | Appending with and without reserving space | Reports two rows of timing results |
+| [json_service](#json-service) | Configuration, CLI flags, JSON, logging, coroutines and RPC | Checks a greeting and a validation error, then stops |
 
-The [API coverage index](API-COVERAGE.md) maps public headers to runnable examples and identifies gaps in the catalog.
+The [API coverage index](API-COVERAGE.md) maps all 35 public headers in the tested revision to runnable examples and links to the code generator example.
 
 ### CLI and configuration
 
@@ -186,6 +189,60 @@ xmake run random_values
 - `memory_and_containers` grows a 64-byte-aligned allocation from 128 to 512 bytes and verifies the original bytes. It counts three destructors across manual, unique and shared ownership, checks a deque and map, and removes caller-owned nodes from a list. The final line, `static object destroyed`, appears during process teardown.
 - `encoding_and_hashes` round-trips four bytes as `AP8QQQ==`. In the tested revision, decoding either `AA=A` or empty input returns an empty string. The example checks MD5, SHA-256 and the word-size-specific MurmurHash of `abc`, then verifies the network bytes of `0x12345678`.
 - `random_values` maps the range of `co::rand()` to die rolls from 1 to 6. It verifies all 17 characters written by `randchars` and a 32-character lowercase hexadecimal string generated with `randstr("0-9a-f", 32)`. The printed samples vary.
+
+### Unit tests
+
+```powershell
+xmake build unitest_example
+xmake run unitest_example
+xmake run unitest_example --paths
+```
+
+By default, `co::run_unitests()` runs both the `paths` and `strings` groups. Each `DEF_test` registers a flag with the group's name. With `--paths`, only the normalization and extension cases run. Both commands should print `All tests passed!`.
+
+Run the intentional failure separately. Invoke the executable directly to inspect its exit code in PowerShell.
+
+```powershell
+.\build\mingw\x86_64\release\unitest_example.exe --paths --demo_failure
+$LASTEXITCODE
+```
+
+The `wrong_extension` case deliberately expects `.txt` for `job.json`. The report shows the source line and the two values. The executable returns the result of `co::run_unitests()`, which is 1 for this single failed expectation.
+
+### String benchmark
+
+```powershell
+xmake build benchmark_example
+xmake run benchmark_example
+xmake run benchmark_example --string_build --parts=128
+```
+
+`--string_build` selects the benchmark group. Each iteration constructs a new string from `--parts` copies of `abcd` (default 32, range 1 to 1024). Both variants must produce the same bytes before timing starts. The second variant reserves the full size before appending.
+
+Look for `append` and `reserve_then_append`. The columns show average nanoseconds per iteration (`ns/iter`), estimated iterations per second (`iters/s`) and baseline time divided by the current time (`speedup`). A ratio above 1 means the second variant ran faster in this run. There is no performance threshold.
+
+### JSON service
+
+After [configuring MinGW-w64](#build-and-run), run from the project root.
+
+```powershell
+xmake build json_service
+xmake run json_service
+xmake run json_service examples/data/service.conf --port=24616 --also_log2console
+```
+
+The first run uses `Hello` and port 24606. The second loads [service.conf](examples/data/service.conf) and overrides its port on the command line. Choose another free port if needed. The service listens on `127.0.0.1` and logs under `build/network-logs`.
+
+A client coroutine calls `Welcome.greet` twice on the same connection. The configured run should print these lines alongside the logs.
+
+```text
+loopback port=24616
+accepted={"message":"Welcome, Ada"}
+rejected={"error":"name must be a nonempty string"}
+service stopped, verified=true
+```
+
+The second request supplies a number as the name. The handler returns a JSON error and logs a warning. The client closes its connection, the server stops and the program flushes the logs. The exchange uses the same 15-second deadline as the [loopback examples](#loopback-sockets).
 
 ## Documentation
 

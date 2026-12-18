@@ -54,7 +54,10 @@ local examples = {
     "system_info",
     "encoding_and_hashes",
     "random_values",
-    "memory_and_containers"
+    "memory_and_containers",
+    "unitest_example",
+    "benchmark_example",
+    "json_service"
 }
 
 for _, example in ipairs(examples) do
