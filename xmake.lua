@@ -49,7 +49,12 @@ local examples = {
     "udp_echo",
     "rpc_manual",
     "rpc_generated",
-    "json_struct"
+    "json_struct",
+    "files_and_paths",
+    "system_info",
+    "encoding_and_hashes",
+    "random_values",
+    "memory_and_containers"
 }
 
 for _, example in ipairs(examples) do

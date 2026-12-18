@@ -47,6 +47,11 @@ xmake run hello_coost
 | `rpc_manual` | Registering a service and handling failed calls | Verifies a reply, an unknown method and an offline server |
 | `rpc_generated` | Implementing a generated service interface | Receives `Hello, Ada #7` from the local service |
 | `json_struct` | Generated JSON conversions | Preserves the name and number through a C++ structure |
+| `files_and_paths` | Temporary files, paths and deferred cleanup | Verifies a binary read and removes the temporary directory |
+| `system_info` | Process details, environment, signals and shell commands | Restores an environment variable, handles SIGTERM and prints a marker |
+| `memory_and_containers` | Allocation, ownership and intrusive lists | Checks alignment, preserved bytes and object lifetimes |
+| `encoding_and_hashes` | Base64, hashes and network byte order | Checks known values and malformed padding |
+| `random_values` | Bounded numbers and character generation | Checks 1,000 rolls and two character sets |
 
 The [API coverage index](API-COVERAGE.md) maps public headers to runnable examples and identifies gaps in the catalog.
 
@@ -159,6 +164,28 @@ xmake builds coost's `gen` from the sibling checkout (tested at `9f4986a`) and g
 ```powershell
 xmake build -r generate_messages
 ```
+
+### System and low-level utilities
+
+```powershell
+xmake build files_and_paths
+xmake run files_and_paths
+xmake run files_and_paths --symlink
+xmake build system_info
+xmake run system_info
+xmake build memory_and_containers
+xmake run memory_and_containers
+xmake build encoding_and_hashes
+xmake run encoding_and_hashes
+xmake build random_values
+xmake run random_values
+```
+
+- `files_and_paths` normalizes a path, writes three bytes including a zero, renames the file and prints its size and modification time. Look for `cleanup=true` after the deferred cleanup. The optional `--symlink` mode reads through a symbolic link. On Windows, missing privileges (1314) or unsupported links (50) produce an explicit `SKIP` and a successful exit. Only `symlink read verified` confirms the link worked.
+- `system_info` prints local time, process details and paths. It changes `COOST_EXAMPLE_STAGE` within the example process, restores its value, handles a self-raised SIGTERM and restores the previous handler. Look for `coost-local-command` from the fixed shell command. On Windows, `os::system` does not report the command's exit code.
+- `memory_and_containers` grows a 64-byte-aligned allocation from 128 to 512 bytes and verifies the original bytes. It counts three destructors across manual, unique and shared ownership, checks a deque and map, and removes caller-owned nodes from a list. The final line, `static object destroyed`, appears during process teardown.
+- `encoding_and_hashes` round-trips four bytes as `AP8QQQ==`. In the tested revision, decoding either `AA=A` or empty input returns an empty string. The example checks MD5, SHA-256 and the word-size-specific MurmurHash of `abc`, then verifies the network bytes of `0x12345678`.
+- `random_values` maps the range of `co::rand()` to die rolls from 1 to 6. It verifies all 17 characters written by `randchars` and a 32-character lowercase hexadecimal string generated with `randstr("0-9a-f", 32)`. The printed samples vary.
 
 ## Documentation
 
