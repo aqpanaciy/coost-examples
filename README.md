@@ -41,6 +41,12 @@ xmake run hello_coost
 | `coroutines_advanced` | Manual suspension and resumption, stack detection, timers, and socket I/O | Confirms the explicit wake-up and both timeouts |
 | `threads_and_atomics` | Thread IDs, a manual-reset event, atomic increments, and compare-and-swap | Four joined workers process 4,000 items and elect one winner |
 | `timers_and_jobs` | Elapsed time, formatted local time, and scheduled callbacks | Verifies one-shot and periodic jobs or both calendar callbacks |
+| `socket_tcp` | TCP framing with a network-order length | Reassembles 14 bytes, checks an idle timeout and observes EOF |
+| `tcp_echo` | Concurrent TCP clients and an echo server | Three clients verify three replies each on IPv4 or IPv6 |
+| `udp_echo` | Datagram boundaries, sender addresses and timeouts | Checks two binary-safe echoes and a missing reply |
+| `rpc_manual` | Registering a service and handling failed calls | Verifies a reply, an unknown method and an offline server |
+| `rpc_generated` | Implementing a generated service interface | Receives `Hello, Ada #7` from the local service |
+| `json_struct` | Generated JSON conversions | Preserves the name and number through a C++ structure |
 
 The [API coverage index](API-COVERAGE.md) maps public headers to runnable examples and identifies gaps in the catalog.
 
@@ -114,6 +120,45 @@ xmake run timers_and_jobs --calendar
 `threads_and_atomics` first checks that an unsignaled event times out. A manual-reset event then releases all workers, including late arrivals. Exactly one worker changes the initial value with `atomic_cas`. The winning worker ID can vary.
 
 By default, `timers_and_jobs` waits for one `run_in` callback and at least two `run_every` ticks. With `--calendar`, it schedules `run_at` and `run_daily` for the local time three seconds ahead and stops after the first invocation of each. Both modes use an eight-second deadline and report elapsed milliseconds using a monotonic timer.
+
+### Loopback sockets
+
+Each network target starts both endpoints in one process, verifies the exchange, then closes the clients and stops the server automatically. Run from the repository root. Choose a free port with `--port` if a default is in use. The examples use one scheduler to order server startup before client calls. A 15-second deadline bounds each exchange, including shutdown.
+
+```powershell
+xmake build socket_tcp
+xmake run socket_tcp
+xmake build tcp_echo
+xmake run tcp_echo
+xmake run tcp_echo --ipv6 --port=24613
+xmake build udp_echo
+xmake run udp_echo
+```
+
+- `socket_tcp` (TCP 24601) queues a connection on the listener, accepts it, then sends a 32-bit length followed by a payload. Three-byte reads force the receiver to assemble the frame. After a 50 ms idle read, closing the client produces EOF on the server.
+- `tcp_echo` (TCP 24603) uses `127.0.0.1` by default and `::1` with `--ipv6`. A failed client connection gets one retry. Check for `verified=true` in each mode. In coost revision `9f4986a`, the built-in shutdown connection uses an IPv4 socket even for IPv6 listeners. The example supplies an IPv6 wake-up connection. On Windows the built-in attempt can still log a bind error during shutdown.
+- `udp_echo` (UDP 24602) queues two datagrams of 3 and 9 bytes, including an embedded zero in the second. It echoes each packet to its sender and checks that a third read times out.
+
+### RPC and generated data types
+
+```powershell
+xmake build rpc_manual
+xmake run rpc_manual
+xmake build rpc_generated
+xmake run rpc_generated
+xmake build json_struct
+xmake run json_struct
+```
+
+`rpc_manual` (TCP 24604) registers `Echo.repeat` by hand. A successful call returns `hello`. An unknown method returns `api not found`. The last call deliberately targets the stopped server. In this coost revision, a failed connection leaves the response value unchanged. The example checks a sentinel and the library logs the connection error under `build/network-logs`.
+
+`rpc_generated` (TCP 24605) implements the generated `Greeter` interface and calls `Greeter.greet` with a regular `co::rpc_client`. The standalone `json_struct` example uses the same generated `Greeting` type for a JSON round-trip without opening a socket.
+
+xmake builds coost's `gen` from the sibling checkout (tested at `9f4986a`) and generates `build/generated/messages.h` from [messages.proto](examples/data/messages.proto) before compiling either consumer. Edit the schema to change the interface. To force regeneration, run the following command.
+
+```powershell
+xmake build -r generate_messages
+```
 
 ## Documentation
 

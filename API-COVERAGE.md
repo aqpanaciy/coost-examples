@@ -10,7 +10,7 @@ This index covers the public headers under `include/co` in the coost revision li
 | `atomic.h` | Count from multiple threads and update a value with compare-and-swap | [threads_and_atomics](README.md#threads-and-scheduled-jobs) |
 | `base64.h` | Round-trip binary data through Base64 | Pending |
 | `benchmark.h` | Register, run, and read the output of a microbenchmark | Pending |
-| `byte_order.h` | Convert integers between host and network byte order | Pending |
+| `byte_order.h` | Convert integers between host and network byte order | [socket_tcp](README.md#loopback-sockets) |
 | `clist.h` | Insert and remove elements in an intrusive list | Pending |
 | `closure.h` | Bind arguments and show reusable and one-shot callbacks | [coroutines_basic](README.md#coroutines) |
 | `co.h` | Launch and synchronize coroutines, reuse resources, and handle timers and I/O events | [coroutines_basic, coroutines_sync, coroutines_advanced](README.md#coroutines) |
@@ -29,15 +29,15 @@ This index covers the public headers under `include/co` in the coost revision li
 | `path.h` | Join, normalize, and inspect paths | Pending |
 | `print.h` | Print with `co::println`, including from two threads | [hello_coost](README.md#examples), [flags_config](README.md#cli-and-configuration) |
 | `rand.h` | Generate bounded values, random bytes, and strings from a chosen alphabet | Pending |
-| `rpc.h` | Register a service and exchange JSON requests and responses | Pending |
+| `rpc.h` | Register a service and exchange JSON requests and responses | [rpc_manual, rpc_generated](README.md#rpc-and-generated-data-types) |
 | `sha256.h` | Compare a SHA-256 digest against a known test vector | Pending |
-| `sock.h` | Exchange loopback messages over low-level TCP and UDP sockets | Pending |
+| `sock.h` | Exchange loopback messages over low-level TCP and UDP sockets | [socket_tcp, udp_echo](README.md#loopback-sockets) |
 | `stl.h` | Store and retrieve values in containers backed by the coost allocator | Pending |
 | `string.h` | Modify strings, search substrings, and convert numbers | [strings_and_numbers](README.md#strings-and-json) |
 | `tasked.h` | Run one-shot and recurring tasks and stop their scheduler | [timers_and_jobs](README.md#threads-and-scheduled-jobs) |
-| `tcp.h` | Run a coroutine-based TCP client and echo server | Pending |
+| `tcp.h` | Run a coroutine-based TCP client and echo server | [tcp_echo](README.md#loopback-sockets) |
 | `thread.h` | Coordinate OS threads with a synchronization event | [threads_and_atomics](README.md#threads-and-scheduled-jobs) |
 | `time.h` | Measure elapsed time and format calendar time | [timers_and_jobs](README.md#threads-and-scheduled-jobs) |
 | `unitest.h` | Run test groups and observe a failing assertion in the exit status | Pending |
 
-The `gen` tool has its own coverage item. A future example should generate service and data types from a coost `.proto` file and demonstrate their use in an RPC call and a JSON round-trip.
+The [rpc_generated and json_struct examples](README.md#rpc-and-generated-data-types) use `gen` to turn a coost `.proto` file into a service interface and a JSON data type.
