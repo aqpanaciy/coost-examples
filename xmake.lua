@@ -16,7 +16,12 @@ local examples = {
     "strings_and_numbers",
     "json_roundtrip",
     "logging",
-    "crash_report"
+    "crash_report",
+    "coroutines_basic",
+    "coroutines_sync",
+    "coroutines_advanced",
+    "threads_and_atomics",
+    "timers_and_jobs"
 }
 
 for _, example in ipairs(examples) do

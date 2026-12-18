@@ -36,6 +36,11 @@ xmake run hello_coost
 | `json_roundtrip` | Reading, validating, editing, and serializing JSON | Prints the updated object and verifies its fields after parsing it again |
 | `logging` | Log levels, file and console output, and reporting an OS error | Writes `logging.log` and reports the system error if the requested file cannot be opened |
 | `crash_report` | `runtime_assert`, `log::check`, and stack traces | The PowerShell launcher verifies both child failures and their `.fatal` reports |
+| `coroutines_basic` | Arguments, callbacks, sleep, scheduler IDs, and a wait group | Three squares sum to 28 over two passes |
+| `coroutines_sync` | A mutex, an auto-reset event, and a resource pool | Counts 400 increments, observes a signal and a timeout, and reuses a pooled value |
+| `coroutines_advanced` | Manual suspension and resumption, stack detection, timers, and socket I/O | Confirms the explicit wake-up and both timeouts |
+| `threads_and_atomics` | Thread IDs, a manual-reset event, atomic increments, and compare-and-swap | Four joined workers process 4,000 items and elect one winner |
+| `timers_and_jobs` | Elapsed time, formatted local time, and scheduled callbacks | Verifies one-shot and periodic jobs or both calendar callbacks |
 
 The [API coverage index](API-COVERAGE.md) maps public headers to runnable examples and identifies gaps in the catalog.
 
@@ -78,6 +83,37 @@ xmake build crash_report
 The logging example mirrors messages to the console and flushes the file before exit. Level `1` filters out debug messages. The second call exercises the file-open error and exits with status 2 if the input is missing. Inspect `build/logging-demo/logging.log` for the recorded messages.
 
 The Windows PowerShell launcher runs each intentional failure in a child process with a timeout. It prints the paths to the separate reports under `build/crash-report-…` and succeeds only if both children fail and record their diagnostic and stack frames. Use `-Executable` to point it at a different build configuration.
+
+### Coroutines
+
+```powershell
+xmake build coroutines_basic
+xmake run coroutines_basic
+xmake build coroutines_sync
+xmake run coroutines_sync
+xmake build coroutines_advanced
+xmake run coroutines_advanced
+```
+
+`coroutines_basic` starts three jobs and passes one of them as a `co::once_closure`. Each job writes a separate result slot. Once the wait group completes, a reusable `co::closure` sums those slots twice. Scheduler IDs and completion order may vary.
+
+`coroutines_sync` signals an auto-reset event at the last increment. The first wait consumes that signal, so the second wait times out. Two consecutive guards in the same coroutine demonstrate reuse within a scheduler's pool. Try `xmake run coroutines_sync --co_sched_num=1` to run with a single scheduler.
+
+`coroutines_advanced` uses one scheduler so the helper can resume the suspended coroutine only after it yields. It then waits for a 30 ms timer and a 50 ms UDP read on an idle loopback socket. The OS assigns the port. The main thread waits up to five seconds for completion.
+
+### Threads and scheduled jobs
+
+```powershell
+xmake build threads_and_atomics
+xmake run threads_and_atomics
+xmake build timers_and_jobs
+xmake run timers_and_jobs
+xmake run timers_and_jobs --calendar
+```
+
+`threads_and_atomics` first checks that an unsignaled event times out. A manual-reset event then releases all workers, including late arrivals. Exactly one worker changes the initial value with `atomic_cas`. The winning worker ID can vary.
+
+By default, `timers_and_jobs` waits for one `run_in` callback and at least two `run_every` ticks. With `--calendar`, it schedules `run_at` and `run_daily` for the local time three seconds ahead and stops after the first invocation of each. Both modes use an eight-second deadline and report elapsed milliseconds using a monotonic timer.
 
 ## Documentation
 

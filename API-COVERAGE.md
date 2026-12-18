@@ -7,13 +7,13 @@ This index covers the public headers under `include/co` in the coost revision li
 | `align.h` | Round sizes and addresses up and down to an alignment boundary | Pending |
 | `all.h` | Compile and link a program using the umbrella header | [hello_coost](README.md#examples) |
 | `assert.h` | Observe a failed runtime assertion in a child process | [crash_report](README.md#logging-and-crash-diagnostics) |
-| `atomic.h` | Count from multiple threads and update a value with compare-and-swap | Pending |
+| `atomic.h` | Count from multiple threads and update a value with compare-and-swap | [threads_and_atomics](README.md#threads-and-scheduled-jobs) |
 | `base64.h` | Round-trip binary data through Base64 | Pending |
 | `benchmark.h` | Register, run, and read the output of a microbenchmark | Pending |
 | `byte_order.h` | Convert integers between host and network byte order | Pending |
 | `clist.h` | Insert and remove elements in an intrusive list | Pending |
-| `closure.h` | Bind arguments and show reusable and one-shot callbacks | Pending |
-| `co.h` | Launch and synchronize coroutines, reuse resources, and handle timers and I/O events | Pending |
+| `closure.h` | Bind arguments and show reusable and one-shot callbacks | [coroutines_basic](README.md#coroutines) |
+| `co.h` | Launch and synchronize coroutines, reuse resources, and handle timers and I/O events | [coroutines_basic, coroutines_sync, coroutines_advanced](README.md#coroutines) |
 | `def.h` | Identify platform and architecture and use coost integer aliases | Pending |
 | `defer.h` | Clean up resources on scope exit | Pending |
 | `dtoa.h` | Format floating-point values | [strings_and_numbers](README.md#strings-and-json) |
@@ -34,10 +34,10 @@ This index covers the public headers under `include/co` in the coost revision li
 | `sock.h` | Exchange loopback messages over low-level TCP and UDP sockets | Pending |
 | `stl.h` | Store and retrieve values in containers backed by the coost allocator | Pending |
 | `string.h` | Modify strings, search substrings, and convert numbers | [strings_and_numbers](README.md#strings-and-json) |
-| `tasked.h` | Run one-shot and recurring tasks and stop their scheduler | Pending |
+| `tasked.h` | Run one-shot and recurring tasks and stop their scheduler | [timers_and_jobs](README.md#threads-and-scheduled-jobs) |
 | `tcp.h` | Run a coroutine-based TCP client and echo server | Pending |
-| `thread.h` | Coordinate OS threads with a synchronization event | Pending |
-| `time.h` | Measure elapsed time and format calendar time | Pending |
+| `thread.h` | Coordinate OS threads with a synchronization event | [threads_and_atomics](README.md#threads-and-scheduled-jobs) |
+| `time.h` | Measure elapsed time and format calendar time | [timers_and_jobs](README.md#threads-and-scheduled-jobs) |
 | `unitest.h` | Run test groups and observe a failing assertion in the exit status | Pending |
 
 The `gen` tool has its own coverage item. A future example should generate service and data types from a coost `.proto` file and demonstrate their use in an RPC call and a JSON round-trip.
