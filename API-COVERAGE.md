@@ -1,0 +1,43 @@
+# Public API coverage
+
+This index covers the public headers under `include/co` in the coost revision listed in the [README](README.md#build-and-run). The scenario column describes what a reader can learn or check. The status column indicates whether an example is available.
+
+| Header | Scenario | Status |
+| --- | --- | --- |
+| `align.h` | Round sizes and addresses up and down to an alignment boundary | Pending |
+| `all.h` | Compile and link a program using the umbrella header | [hello_coost](README.md#examples) |
+| `assert.h` | Observe a failed runtime assertion in a child process | Pending |
+| `atomic.h` | Count from multiple threads and update a value with compare-and-swap | Pending |
+| `base64.h` | Round-trip binary data through Base64 | Pending |
+| `benchmark.h` | Register, run, and read the output of a microbenchmark | Pending |
+| `byte_order.h` | Convert integers between host and network byte order | Pending |
+| `clist.h` | Insert and remove elements in an intrusive list | Pending |
+| `closure.h` | Bind arguments and show reusable and one-shot callbacks | Pending |
+| `co.h` | Launch and synchronize coroutines, reuse resources, and handle timers and I/O events | Pending |
+| `def.h` | Identify platform and architecture and use coost integer aliases | Pending |
+| `defer.h` | Clean up resources on scope exit | Pending |
+| `dtoa.h` | Format floating-point values | Pending |
+| `error.h` | Retrieve an error code and print its message | Pending |
+| `flag.h` | Parse typed flags, positional arguments, and a configuration file | Pending |
+| `fs.h` | Create, inspect, move, and remove temporary files and directories | Pending |
+| `json.h` | Parse, construct, update, and serialize nested JSON | Pending |
+| `log.h` | Configure log levels and output, then capture a crash report | Pending |
+| `md5.h` | Compare an MD5 digest against a known test vector | Pending |
+| `mem.h` | Allocate aligned memory and manage object lifetime with coost pointers | Pending |
+| `murmur_hash.h` | Hash known inputs and compare against expected values | Pending |
+| `os.h` | Inspect process information, executable paths, and environment variables | Pending |
+| `path.h` | Join, normalize, and inspect paths | Pending |
+| `print.h` | Print a line to the console with `co::println` | [hello_coost](README.md#examples) |
+| `rand.h` | Generate bounded values, random bytes, and strings from a chosen alphabet | Pending |
+| `rpc.h` | Register a service and exchange JSON requests and responses | Pending |
+| `sha256.h` | Compare a SHA-256 digest against a known test vector | Pending |
+| `sock.h` | Exchange loopback messages over low-level TCP and UDP sockets | Pending |
+| `stl.h` | Store and retrieve values in containers backed by the coost allocator | Pending |
+| `string.h` | Modify strings, search substrings, and convert numbers | Pending |
+| `tasked.h` | Run one-shot and recurring tasks and stop their scheduler | Pending |
+| `tcp.h` | Run a coroutine-based TCP client and echo server | Pending |
+| `thread.h` | Coordinate OS threads with a synchronization event | Pending |
+| `time.h` | Measure elapsed time and format calendar time | Pending |
+| `unitest.h` | Run test groups and observe a failing assertion in the exit status | Pending |
+
+The `gen` tool has its own coverage item. A future example should generate service and data types from a coost `.proto` file and demonstrate their use in an RPC call and a JSON round-trip.
