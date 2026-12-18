@@ -6,7 +6,7 @@ This index covers the public headers under `include/co` in the coost revision li
 | --- | --- | --- |
 | `align.h` | Round sizes and addresses up and down to an alignment boundary | Pending |
 | `all.h` | Compile and link a program using the umbrella header | [hello_coost](README.md#examples) |
-| `assert.h` | Observe a failed runtime assertion in a child process | Pending |
+| `assert.h` | Observe a failed runtime assertion in a child process | [crash_report](README.md#logging-and-crash-diagnostics) |
 | `atomic.h` | Count from multiple threads and update a value with compare-and-swap | Pending |
 | `base64.h` | Round-trip binary data through Base64 | Pending |
 | `benchmark.h` | Register, run, and read the output of a microbenchmark | Pending |
@@ -16,24 +16,24 @@ This index covers the public headers under `include/co` in the coost revision li
 | `co.h` | Launch and synchronize coroutines, reuse resources, and handle timers and I/O events | Pending |
 | `def.h` | Identify platform and architecture and use coost integer aliases | Pending |
 | `defer.h` | Clean up resources on scope exit | Pending |
-| `dtoa.h` | Format floating-point values | Pending |
-| `error.h` | Retrieve an error code and print its message | Pending |
-| `flag.h` | Parse typed flags, positional arguments, and a configuration file | Pending |
+| `dtoa.h` | Format floating-point values | [strings_and_numbers](README.md#strings-and-json) |
+| `error.h` | Retrieve an error code and print its message | [logging](README.md#logging-and-crash-diagnostics) |
+| `flag.h` | Parse typed flags, positional arguments, and a configuration file | [flags_config](README.md#cli-and-configuration) |
 | `fs.h` | Create, inspect, move, and remove temporary files and directories | Pending |
-| `json.h` | Parse, construct, update, and serialize nested JSON | Pending |
-| `log.h` | Configure log levels and output, then capture a crash report | Pending |
+| `json.h` | Parse, construct, update, and serialize nested JSON | [json_roundtrip](README.md#strings-and-json) |
+| `log.h` | Configure log levels and output, then capture a crash report | [logging and crash_report](README.md#logging-and-crash-diagnostics) |
 | `md5.h` | Compare an MD5 digest against a known test vector | Pending |
 | `mem.h` | Allocate aligned memory and manage object lifetime with coost pointers | Pending |
 | `murmur_hash.h` | Hash known inputs and compare against expected values | Pending |
 | `os.h` | Inspect process information, executable paths, and environment variables | Pending |
 | `path.h` | Join, normalize, and inspect paths | Pending |
-| `print.h` | Print a line to the console with `co::println` | [hello_coost](README.md#examples) |
+| `print.h` | Print with `co::println`, including from two threads | [hello_coost](README.md#examples), [flags_config](README.md#cli-and-configuration) |
 | `rand.h` | Generate bounded values, random bytes, and strings from a chosen alphabet | Pending |
 | `rpc.h` | Register a service and exchange JSON requests and responses | Pending |
 | `sha256.h` | Compare a SHA-256 digest against a known test vector | Pending |
 | `sock.h` | Exchange loopback messages over low-level TCP and UDP sockets | Pending |
 | `stl.h` | Store and retrieve values in containers backed by the coost allocator | Pending |
-| `string.h` | Modify strings, search substrings, and convert numbers | Pending |
+| `string.h` | Modify strings, search substrings, and convert numbers | [strings_and_numbers](README.md#strings-and-json) |
 | `tasked.h` | Run one-shot and recurring tasks and stop their scheduler | Pending |
 | `tcp.h` | Run a coroutine-based TCP client and echo server | Pending |
 | `thread.h` | Coordinate OS threads with a synchronization event | Pending |

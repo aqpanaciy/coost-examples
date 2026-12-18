@@ -10,7 +10,20 @@ end
 
 includes(path.join(coost, "src", "xmake.lua"))
 
-target("hello_coost")
-    set_kind("binary")
-    add_deps("libco")
-    add_files("examples/hello_coost.cc")
+local examples = {
+    "hello_coost",
+    "flags_config",
+    "strings_and_numbers",
+    "json_roundtrip",
+    "logging",
+    "crash_report"
+}
+
+for _, example in ipairs(examples) do
+    target(example)
+        set_kind("binary")
+        add_deps("libco")
+        add_files(path.join("examples", example .. ".cc"))
+        set_rundir("$(projectdir)")
+    target_end()
+end
