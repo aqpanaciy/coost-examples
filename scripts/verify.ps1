@@ -1,0 +1,223 @@
+#requires -Version 7.2
+[CmdletBinding()]
+param(
+    [Parameter(Mandatory)][ValidateSet('mingw', 'msvc')][string]$Toolchain
+)
+
+$ErrorActionPreference = 'Stop'
+if (!$IsWindows) { throw 'Verification requires Windows x64.' }
+$Toolchain = $Toolchain.ToLowerInvariant()
+$root = (Resolve-Path "$PSScriptRoot/..").Path
+$build = Join-Path $root "build/verify/$Toolchain"
+$reports = Join-Path $build ('reports/' + [guid]::NewGuid().ToString('N'))
+$results = [Collections.Generic.List[object]]::new()
+
+function Invoke-BuildStep($Name, [string[]]$Arguments) {
+    $log = "$reports/$Name.log"
+    & xmake @Arguments *> $log
+    if ($LASTEXITCODE) {
+        Get-Content $log -Tail 15 | Out-Host
+        throw "xmake $Name failed. See $log"
+    }
+}
+
+function Assert-PortFree([Net.IPEndPoint]$Endpoint, [bool]$Udp) {
+    # Probe only the local endpoint used by this example.
+    $type, $protocol = if ($Udp) { 'Dgram', 'Udp' } else { 'Stream', 'Tcp' }
+    $socket = [Net.Sockets.Socket]::new($Endpoint.AddressFamily, $type, $protocol)
+    try {
+        $socket.ExclusiveAddressUse = $true
+        $socket.Bind($Endpoint)
+    } finally {
+        $socket.Dispose()
+    }
+}
+
+function Invoke-Example {
+    param(
+        [string]$Target, [string[]]$Expect, [string[]]$Arguments = @(),
+        [string]$Case = 'default', [int]$ExitCode = 0, [int]$Port = 0,
+        [string]$Reject, [string]$LogFile
+    )
+    $id = "$Target-$Case"
+    $record = [ordered]@{
+        target = $Target
+        case = $Case
+        arguments = $Arguments
+        expectedExit = $ExitCode
+        exitCode = $null
+        status = 'fail'
+        reason = ''
+    }
+    $process = [Diagnostics.Process]::new()
+    $watch = [Diagnostics.Stopwatch]::StartNew()
+    try {
+        $exe = "$bin/$Target.exe"
+        $timeout = 30
+        $info = $process.StartInfo
+        $info.WorkingDirectory = $work
+        $info.FileName = $exe
+        if ($Target -eq 'crash_report') {
+            # The launcher checks the failing child's exit code, diagnostic and stack frames.
+            $timeout = 40
+            $info.FileName = "$PSHOME/pwsh.exe"
+            $Arguments = @('-NoProfile', '-File', "$root/examples/run-crash-report.ps1",
+                '-Executable', $exe, '-Scenarios', $Case, '-ReportRoot', $reports)
+        }
+        foreach ($arg in $Arguments) { $info.ArgumentList.Add($arg) }
+        $info.UseShellExecute = $false
+        $info.CreateNoWindow = $true
+        $info.RedirectStandardOutput = $true
+        $info.RedirectStandardError = $true
+        if ($Port) {
+            $address = if ($Arguments -contains '--ipv6') { [Net.IPAddress]::IPv6Loopback } else { [Net.IPAddress]::Loopback }
+            $endpoint = [Net.IPEndPoint]::new($address, $Port)
+            Assert-PortFree $endpoint ($Target -eq 'udp_echo')
+        }
+        [void]$process.Start()
+        $stdout = $process.StandardOutput.ReadToEndAsync()
+        $stderr = $process.StandardError.ReadToEndAsync()
+        $finished = $process.WaitForExit($timeout * 1000)
+        if (!$finished) {
+            $process.Kill($true)
+            if (!$process.WaitForExit(5000)) { throw 'Could not stop the process tree' }
+        }
+        $record.exitCode = $process.ExitCode
+        $output = $stdout.GetAwaiter().GetResult() + [Environment]::NewLine + $stderr.GetAwaiter().GetResult()
+        Set-Content -LiteralPath "$reports/$id.log" -Value $output
+        if (!$finished) { throw "Timed out after $timeout seconds" }
+        if ($Port) { Assert-PortFree $endpoint ($Target -eq 'udp_echo') }
+        if ($record.exitCode -ne $ExitCode) { throw "Expected exit $ExitCode, got $($record.exitCode)" }
+        $output = $output -replace '\x1b\[[0-9;]*m', ''
+        $texts = @($output)
+        if ($LogFile) { $texts += Get-Content "$work/$LogFile" -Raw }
+        foreach ($value in $texts) {
+            foreach ($part in $Expect) {
+                if (!$value.Contains($part)) { throw "Missing output in console or log: $part" }
+            }
+            if ($Reject -and $value.Contains($Reject)) { throw "Unexpected output: $Reject" }
+        }
+        if ($Case -eq 'symlink' -and $output -cmatch '(?m)^SKIP symlink, Windows error (1314|50)\r?$') {
+            $record.status = 'skip'
+            $record.reason = $Matches[0].Trim()
+        } else {
+            if ($Case -eq 'symlink' -and !$output.Contains('symlink read verified')) {
+                throw 'No confirmation of a successful link read'
+            }
+            $record.status = 'pass'
+        }
+    } catch {
+        $record.reason = $_.Exception.Message
+    } finally {
+        $process.Dispose()
+        $record.durationMs = $watch.ElapsedMilliseconds
+        $results.Add([pscustomobject]$record)
+        Write-Host "$($record.status) $id $($record.reason)"
+    }
+}
+
+function Invoke-Suite {
+    Invoke-Example hello_coost 'Hello, coost!'
+    Invoke-Example flags_config 'label=default count=3 workers=false'
+    Invoke-Example flags_config @('label=from-config count=12 workers=true', 'arg[1]=input.txt',
+        'worker 1 ready', 'worker 2 ready') -Case config -Arguments @(
+        'examples/data/flags.conf', '-n=12', '--workers', 'input.txt')
+    # This coost revision reports malformed flag values but exits successfully.
+    Invoke-Example flags_config 'invalid value: invalid' -Case invalid -Arguments '--count=invalid' -Reject 'label='
+    Invoke-Example strings_and_numbers @('self-append: abcbc / abcbc', 'binary size=5', 'invalid input detected')
+    Invoke-Example json_roundtrip @('"enabled":true', 'JSON round-trip verified')
+    Set-Content "$work/invalid.json" '{'
+    Invoke-Example json_roundtrip 'Invalid JSON:' -Case invalid -Arguments 'invalid.json' -ExitCode 2
+    Invoke-Example logging @('Logging example started', 'Sample warning') -Reject 'Debug message' -Arguments @(
+        '--min_log_level=1', '--log_dir=normal') -LogFile 'normal/logging.log'
+    Invoke-Example logging 'Cannot open missing.txt' -Case missing -ExitCode 2 -Arguments @(
+        '--input=missing.txt', '--log_dir=missing') -LogFile 'missing/logging.log'
+    foreach ($scenario in 'assert', 'check') {
+        Invoke-Example crash_report @("$scenario exited with code", 'crash_report.fatal') -Case $scenario
+    }
+
+    Invoke-Example coroutines_basic 'Sum of squares over two passes: 28'
+    Invoke-Example coroutines_sync 'count=400 signaled=true timed_out=true reused=true'
+    Invoke-Example coroutines_advanced @('on_stack=true', 'resumed=true timer_timeout=true io_timeout=true')
+    Invoke-Example threads_and_atomics @('processed=4000', 'winners=1')
+    Invoke-Example timers_and_jobs @('run_in #1', 'run_every #2', 'completed=true')
+    Invoke-Example timers_and_jobs @('run_at #1', 'run_daily #1', 'completed=true') -Case calendar -Arguments '--calendar'
+
+    Invoke-Example json_struct 'round-trip={"name":"Ada","number":7}'
+    Invoke-Example files_and_paths @('binary read verified', 'cleanup=true')
+    Invoke-Example files_and_paths 'cleanup=true' -Case symlink -Arguments '--symlink'
+    Invoke-Example system_info @('Windows 64-bit', 'environment restored, SIGTERM handled', 'coost-local-command')
+    Invoke-Example memory_and_containers @('3 objects destroyed', 'static object destroyed')
+    Invoke-Example encoding_and_hashes @('Base64=AP8QQQ==', 'hash vectors and network bytes verified')
+    Invoke-Example random_values @('1000 rolls in [1,6]', 'hex=')
+    Invoke-Example unitest_example @('begin test: paths', 'begin test: strings', 'All tests passed!')
+    Invoke-Example unitest_example @('wrong_extension', 'failed: .json vs .txt', '1 case from 1 test failed') -Case failure -Arguments @('--paths', '--demo_failure') -ExitCode 1
+    Invoke-Example benchmark_example @('|  append', 'reserve_then_append')
+
+    # Reuse the same ports on the second pass to catch shutdown problems.
+    foreach ($round in 1, 2) {
+        Invoke-Example socket_tcp @('bytes=14', 'idle timeout=true peer EOF=true') -Port 24601 -Case "tcp-$round"
+        Invoke-Example udp_echo @('bytes=3', 'bytes=9', 'two echoes verified, idle timeout=true') -Port 24602 -Case "udp-$round"
+        Invoke-Example tcp_echo '127.0.0.1 clients=3 requests_per_client=3 verified=true' -Port 24603 -Case "ipv4-$round"
+        Invoke-Example tcp_echo '::1 clients=3 requests_per_client=3 verified=true' -Port 24613 -Case "ipv6-$round" -Arguments @('--ipv6', '--port=24613')
+        Invoke-Example rpc_manual @('"reply":"hello"', 'api not found', 'after shutdown="unchanged"') -Port 24604 -Case "rpc-$round"
+        Invoke-Example rpc_generated 'Hello, Ada #7' -Port 24605 -Case "rpc-$round"
+        Invoke-Example json_service @('loopback port=24606', 'Hello, Ada', 'name must be a nonempty string',
+            'service stopped, verified=true') -Port 24606 -Case "service-$round"
+        Invoke-Example json_service @('loopback port=24616', 'Welcome, Ada', 'name must be a nonempty string',
+            'service stopped, verified=true') -Port 24616 -Case "config-$round" -Arguments @('examples/data/service.conf', '--port=24616')
+    }
+}
+
+$previousConfig = $env:XMAKE_CONFIGDIR
+Push-Location $root
+try {
+    & "$PSScriptRoot/check-coost.ps1"
+    $env:XMAKE_CONFIGDIR = $build
+    $work = "$reports/work"
+    New-Item -ItemType Directory -Path "$work/examples" -Force | Out-Null
+    Copy-Item examples/data "$work/examples" -Recurse
+    Write-Host "Reports: $reports"
+    $options = @('f', '-m', 'release', '-o', "build/verify/$Toolchain")
+    if ($Toolchain -eq 'mingw') {
+        $gcc = (Get-Command g++ -CommandType Application | Select-Object -First 1).Source
+        $sdk = Split-Path (Split-Path $gcc)
+        $options += @('-p', 'mingw', '-a', 'x86_64', "--mingw=$sdk")
+        $bin = "$build/mingw/x86_64/release"
+        $compiler = "MinGW-w64 GCC $(& $gcc -dumpfullversion)"
+    } else {
+        $options += @('-p', 'windows', '-a', 'x64')
+        $bin = "$build/windows/x64/release"
+    }
+    Invoke-BuildStep configure $options
+    if ($Toolchain -eq 'msvc') {
+        $details = (xmake show -t hello_coost) -replace '\x1b\[[0-9;]*m', ''
+        $cl = ($details -match 'compiler \(cxx\):') -replace '^.*\(cxx\):\s*', ''
+        $compiler = "MSVC $((Get-Item -LiteralPath $cl).VersionInfo.FileVersion)"
+    }
+    Write-Host "$compiler Windows x64 Release"
+    Invoke-BuildStep build @('build', '-j', '6')
+    if (!(Test-Path "$build/generated/messages.h")) { throw 'Missing generated header' }
+    Invoke-Suite
+    $targets = @(Get-ChildItem examples/*.cc -File | Select-Object -ExpandProperty BaseName)
+    $covered = @($results.target | Sort-Object -Unique)
+    $summary = [ordered]@{
+        toolchain = $Toolchain
+        compiler = $compiler
+        configuration = 'Windows x64 Release'
+        xmake = (xmake --version | Select-Object -First 1) -replace '\x1b\[[0-9;]*m', ''
+        coost = (Get-Content scripts/coost.rev -Raw).Trim()
+        targets = $covered.Count
+        pass = @($results.Where({ $_.status -eq 'pass' })).Count
+        skip = @($results.Where({ $_.status -eq 'skip' })).Count
+        fail = @($results.Where({ $_.status -eq 'fail' })).Count
+        results = $results
+    }
+    $summary | ConvertTo-Json -Depth 5 | Set-Content "$reports/summary.json"
+    Write-Host "Targets $($summary.targets), passed $($summary.pass), skipped $($summary.skip), failed $($summary.fail)"
+    if (Compare-Object $targets $covered) { throw 'Verification targets differ from examples/*.cc' }
+    if ($summary.fail) { throw "Example verification failed. See $reports/summary.json" }
+} finally {
+    $env:XMAKE_CONFIGDIR = $previousConfig
+    Pop-Location
+}

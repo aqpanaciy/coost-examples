@@ -1,13 +1,15 @@
 param(
-    [string]$Executable = "$PSScriptRoot/../build/mingw/x86_64/release/crash_report.exe"
+    [string]$Executable = "$PSScriptRoot/../build/mingw/x86_64/release/crash_report.exe",
+    [ValidateSet('assert', 'check')][string[]]$Scenarios = @('assert', 'check'),
+    [string]$ReportRoot = "$PSScriptRoot/../build"
 )
 
 $ErrorActionPreference = 'Stop'
 $executablePath = (Resolve-Path -LiteralPath $Executable).Path
-$runDir = Join-Path "$PSScriptRoot/../build" ("crash-report-" + [guid]::NewGuid().ToString('N'))
+$runDir = Join-Path $ReportRoot ("crash-report-" + [guid]::NewGuid().ToString('N'))
 $runDir = (New-Item -ItemType Directory -Path $runDir).FullName
 
-foreach ($scenario in @('assert', 'check')) {
+foreach ($scenario in $Scenarios) {
     $stderr = Join-Path $runDir "$scenario.stderr.txt"
     $process = Start-Process -FilePath $executablePath -WorkingDirectory $runDir `
         -ArgumentList "--scenario=$scenario", "--log_dir=$scenario" `

@@ -41,6 +41,21 @@ xmake run json_struct
 
 The build creates `build/generated/messages.h` from [messages.proto](examples/data/messages.proto). The RPC client should receive `Hello, Ada #7`, and the JSON round-trip should preserve both fields.
 
+## Verify all examples
+
+Use PowerShell 7.2 or newer on Windows x64. Start with the pinned sibling checkout described in [Build and run](#build-and-run). For MinGW-w64, put the intended `g++` on `PATH`. For MSVC, install Visual Studio or Build Tools with the x64 C++ tools and Windows SDK. The MSVC run was tested with compiler version 19.52.37032.
+
+Run either command from the repository root. Run them sequentially if you use both compilers because the network checks reuse the same loopback ports.
+
+```powershell
+pwsh -NoProfile -File scripts/verify.ps1 -Toolchain mingw
+pwsh -NoProfile -File scripts/verify.ps1 -Toolchain msvc
+```
+
+Each invocation checks the coost revision and working tree, configures an isolated xmake build under `build/verify/<toolchain>/` and runs 43 scenarios across 25 targets. The runner compares output and exit codes, including the invalid flag, intentional unit test failure and both crash reports. Each process has a 30-second limit. Each crash launcher gets 40 seconds to check its child and report. Network scenarios run twice, with a check that each port can be bound before and after each run.
+
+The script prints the run directory under `build/verify/<toolchain>/reports/`. Inspect `summary.json` for the compiler, revision, scenario results and failure reasons. The same directory contains build logs, console output and crash reports. A Windows error of 1314 or 50 can skip the optional symbolic link check. Any unexpected failure returns a nonzero exit code.
+
 ## Examples
 
 | Target | Demonstrates | Expected result |

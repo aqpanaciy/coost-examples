@@ -4,14 +4,16 @@ set_languages("c++17")
 local coost = "../coost"
 add_includedirs(path.join(coost, "include"))
 
-if is_plat("mingw") then
+if is_plat("windows") then
+    add_cxflags("/utf-8", "/EHsc")
+elseif is_plat("mingw") then
     add_defines("_WIN32_WINNT=0x0600")
 end
 
 includes(path.join(coost, "src", "xmake.lua"))
 includes(path.join(coost, "gen", "xmake.lua"))
 
-local generated = "build/generated"
+local generated = path.join(get_config("builddir") or get_config("buildir") or "build", "generated")
 target("generate_messages")
     set_kind("phony")
     set_policy("build.fence", true)
