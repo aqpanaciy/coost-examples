@@ -1,6 +1,15 @@
-# coost examples
+# coost-examples
 
-Small C++ examples for learning [coost](https://github.com/idealvin/coost). Start with [the build instructions](#build-and-run), browse [all targets](#examples), or try the [JSON service](#json-service) to see several APIs work together.
+[![Verify examples](https://github.com/aqpanaciy/coost-examples/actions/workflows/verify.yml/badge.svg?branch=main)](https://github.com/aqpanaciy/coost-examples/actions/workflows/verify.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
+Learn [coost](https://github.com/idealvin/coost) with 25 runnable C++17 examples. Build them with xmake on Windows using MinGW-w64 or MSVC.
+
+- [Run your first example](#build-and-run) or [verify all examples](#verify-all-examples).
+- [Browse the examples](#examples) or [find an example by public header](API-COVERAGE.md).
+- [Try the JSON service](#json-service) to see configuration, logging and RPC work together.
+
+For a Russian-language guide and API reference, visit [coost-docs](https://github.com/aqpanaciy/coost-docs). The [latest book release](https://github.com/aqpanaciy/coost-docs/releases/latest) includes a printable PDF and an offline HTML edition.
 
 ## Development environment
 
@@ -64,35 +73,37 @@ Open the workflow run in **Actions** and look under **Artifacts** for `coost-exa
 
 ## Examples
 
+Select a target name to open its source. The sections below the table show how to run each example.
+
 | Target | Demonstrates | Expected result |
 | --- | --- | --- |
-| `hello_coost` | Including `co/all.h`, linking `libco`, and calling `co::println` | Prints `Hello, coost!` and exits with status zero |
-| `flags_config` | Typed flags, aliases, positional arguments, config files, and output from two threads | Shows the effective settings and each positional argument |
-| `strings_and_numbers` | Search, replacement, splitting, self-append, binary strings, and numeric conversion | Prints the search results, converted values, and detected parse error |
-| `json_roundtrip` | Reading, validating, editing, and serializing JSON | Prints the updated object and verifies its fields after parsing it again |
-| `logging` | Log levels, file and console output, and reporting an OS error | Writes `logging.log` and reports the system error if the requested file cannot be opened |
-| `crash_report` | `runtime_assert`, `log::check`, and stack traces | The PowerShell launcher verifies both child failures and their `.fatal` reports |
-| `coroutines_basic` | Arguments, callbacks, sleep, scheduler IDs, and a wait group | Three squares sum to 28 over two passes |
-| `coroutines_sync` | A mutex, an auto-reset event, and a resource pool | Counts 400 increments, observes a signal and a timeout, and reuses a pooled value |
-| `coroutines_advanced` | Manual suspension and resumption, stack detection, timers, and socket I/O | Confirms the explicit wake-up and both timeouts |
-| `threads_and_atomics` | Thread IDs, a manual-reset event, atomic increments, and compare-and-swap | Four joined workers process 4,000 items and elect one winner |
-| `timers_and_jobs` | Elapsed time, formatted local time, and scheduled callbacks | Verifies one-shot and periodic jobs or both calendar callbacks |
-| `socket_tcp` | TCP framing with a network-order length | Reassembles 14 bytes, checks an idle timeout and observes EOF |
-| `tcp_echo` | Concurrent TCP clients and an echo server | Three clients verify three replies each on IPv4 or IPv6 |
-| `udp_echo` | Datagram boundaries, sender addresses and timeouts | Checks two binary-safe echoes and a missing reply |
-| `rpc_manual` | Registering a service and handling failed calls | Verifies a reply, an unknown method and an offline server |
-| `rpc_generated` | Implementing a generated service interface | Receives `Hello, Ada #7` from the local service |
-| `json_struct` | Generated JSON conversions | Preserves the name and number through a C++ structure |
-| `files_and_paths` | Temporary files, paths and deferred cleanup | Verifies a binary read and removes the temporary directory |
-| `system_info` | Process details, environment, signals and shell commands | Restores an environment variable, handles SIGTERM and prints a marker |
-| `memory_and_containers` | Allocation, ownership and intrusive lists | Checks alignment, preserved bytes and object lifetimes |
-| `encoding_and_hashes` | Base64, hashes and network byte order | Checks known values and malformed padding |
-| `random_values` | Bounded numbers and character generation | Checks 1,000 rolls and two character sets |
-| [unitest_example](#unit-tests) | Test groups, named cases and expectations | Passes by default and returns 1 for the intentional failure |
-| [benchmark_example](#string-benchmark) | Appending with and without reserving space | Reports two rows of timing results |
-| [json_service](#json-service) | Configuration, CLI flags, JSON, logging, coroutines and RPC | Checks a greeting and a validation error, then stops |
+| [`hello_coost`](examples/hello_coost.cc) | Including `co/all.h`, linking `libco`, and calling `co::println` | Prints `Hello, coost!` and exits with status zero |
+| [`flags_config`](examples/flags_config.cc) | Typed flags, aliases, positional arguments, config files, and output from two threads | Shows the effective settings and each positional argument |
+| [`strings_and_numbers`](examples/strings_and_numbers.cc) | Search, replacement, splitting, self-append, binary strings, and numeric conversion | Prints the search results, converted values, and detected parse error |
+| [`json_roundtrip`](examples/json_roundtrip.cc) | Reading, validating, editing, and serializing JSON | Prints the updated object and verifies its fields after parsing it again |
+| [`logging`](examples/logging.cc) | Log levels, file and console output, and reporting an OS error | Writes `logging.log` and reports the system error if the requested file cannot be opened |
+| [`crash_report`](examples/crash_report.cc) | `runtime_assert`, `log::check`, and stack traces | The PowerShell launcher verifies both child failures and their `.fatal` reports |
+| [`coroutines_basic`](examples/coroutines_basic.cc) | Arguments, callbacks, sleep, scheduler IDs, and a wait group | Three squares sum to 28 over two passes |
+| [`coroutines_sync`](examples/coroutines_sync.cc) | A mutex, an auto-reset event, and a resource pool | Counts 400 increments, observes a signal and a timeout, and reuses a pooled value |
+| [`coroutines_advanced`](examples/coroutines_advanced.cc) | Manual suspension and resumption, stack detection, timers, and socket I/O | Confirms the explicit wake-up and both timeouts |
+| [`threads_and_atomics`](examples/threads_and_atomics.cc) | Thread IDs, a manual-reset event, atomic increments, and compare-and-swap | Four joined workers process 4,000 items and elect one winner |
+| [`timers_and_jobs`](examples/timers_and_jobs.cc) | Elapsed time, formatted local time, and scheduled callbacks | Verifies one-shot and periodic jobs or both calendar callbacks |
+| [`socket_tcp`](examples/socket_tcp.cc) | TCP framing with a network-order length | Reassembles 14 bytes, checks an idle timeout and observes EOF |
+| [`tcp_echo`](examples/tcp_echo.cc) | Concurrent TCP clients and an echo server | Three clients verify three replies each on IPv4 or IPv6 |
+| [`udp_echo`](examples/udp_echo.cc) | Datagram boundaries, sender addresses and timeouts | Checks two binary-safe echoes and a missing reply |
+| [`rpc_manual`](examples/rpc_manual.cc) | Registering a service and handling failed calls | Verifies a reply, an unknown method and an offline server |
+| [`rpc_generated`](examples/rpc_generated.cc) | Implementing a generated service interface | Receives `Hello, Ada #7` from the local service |
+| [`json_struct`](examples/json_struct.cc) | Generated JSON conversions | Preserves the name and number through a C++ structure |
+| [`files_and_paths`](examples/files_and_paths.cc) | Temporary files, paths and deferred cleanup | Verifies a binary read and removes the temporary directory |
+| [`system_info`](examples/system_info.cc) | Process details, environment, signals and shell commands | Restores an environment variable, handles SIGTERM and prints a marker |
+| [`memory_and_containers`](examples/memory_and_containers.cc) | Allocation, ownership and intrusive lists | Checks alignment, preserved bytes and object lifetimes |
+| [`encoding_and_hashes`](examples/encoding_and_hashes.cc) | Base64, hashes and network byte order | Checks known values and malformed padding |
+| [`random_values`](examples/random_values.cc) | Bounded numbers and character generation | Checks 1,000 rolls and two character sets |
+| [`unitest_example`](examples/unitest_example.cc) | Test groups, named cases and expectations | Passes by default and returns 1 for the intentional failure |
+| [`benchmark_example`](examples/benchmark_example.cc) | Appending with and without reserving space | Reports two rows of timing results |
+| [`json_service`](examples/json_service.cc) | Configuration, CLI flags, JSON, logging, coroutines and RPC | Checks a greeting and a validation error, then stops |
 
-The [API coverage index](API-COVERAGE.md) maps all 35 public headers in the tested revision to runnable examples and links to the code generator example.
+For developer tools, see [unit tests](#unit-tests), the [string benchmark](#string-benchmark) and [code generation](#rpc-and-generated-data-types).
 
 ### CLI and configuration
 
@@ -280,9 +291,9 @@ service stopped, verified=true
 
 The second request supplies a number as the name. The handler returns a JSON error and logs a warning. The client closes its connection, the server stops and the program flushes the logs. The exchange uses the same 15-second deadline as the [loopback examples](#loopback-sockets).
 
-## Documentation
+## Contributing
 
-Source comments and in-repository documentation are written in English. Project plans, research, and design notes are kept in Notion in the developer's language. See [AGENTS.md](AGENTS.md) for repository conventions.
+See [CONTRIBUTING.md](CONTRIBUTING.md) to add an example, update the API index and test the expected behavior. See [AGENTS.md](AGENTS.md) for repository conventions.
 
 ## License
 

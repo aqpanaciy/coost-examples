@@ -1,0 +1,37 @@
+# Contributing to coost-examples
+
+Start with the [build instructions](README.md#build-and-run) and check the [API index](API-COVERAGE.md) for related examples. Keep each example focused on one observable behavior. Submit changes to the coost library in its own repository.
+
+## Add an example
+
+1. Choose a descriptive `snake_case` target name. Create `examples/<target>.cc` and add the same name to the `examples` list in [xmake.lua](xmake.lua). See [hello_coost.cc](examples/hello_coost.cc) for a minimal program. Put small input files in [examples/data](examples/data/).
+2. Check the result in the program, including in Release builds. Print a stable success message and return zero on success. Return a nonzero code with a diagnostic on unexpected failure. For network examples, use loopback, bound the wait time and stop both endpoints before exiting.
+3. Add a row to the [README table](README.md#examples) linking to the source. Document the build and run commands, arguments, expected output and exit status. Mention required ports, privileges, cleanup and any intentional failure. Update the example and scenario counts where applicable.
+4. Update [API-COVERAGE.md](API-COVERAGE.md). Link each relevant header to the README section with the run commands. Extend an existing row when the header is already listed.
+5. Add a case to `Invoke-Suite` in [scripts/verify.ps1](scripts/verify.ps1). Use stable output fragments instead of timestamps, thread IDs or benchmark timings. The runner starts each program in a temporary working directory containing a copy of `examples/data`.
+
+For example, the greeting check uses the default exit code of zero.
+
+```powershell
+Invoke-Example hello_coost 'Hello, coost!'
+```
+
+Give additional cases unique names with `-Case`. For an expected error, check the diagnostic and specify the actual exit code. For example, the unit test demonstration returns 1.
+
+```powershell
+Invoke-Example unitest_example 'wrong_extension' -Case failure -Arguments @('--paths', '--demo_failure') -ExitCode 1
+```
+
+## Verify the change
+
+Run the affected example from the repository root with MinGW-w64. For a new target or a change to shared tooling, run both suites in sequence so they can reuse the same ports.
+
+```powershell
+pwsh -NoProfile -File scripts/verify.ps1 -Toolchain mingw
+pwsh -NoProfile -File scripts/verify.ps1 -Toolchain msvc
+git diff --check
+```
+
+Review the [verification reports](README.md#verify-all-examples). In the pull request, describe the behavior, list the commands and compilers you used, and explain any skipped checks. Leave generated files, build outputs and local settings out of the change.
+
+Write code comments and repository documentation in English. Original contributions follow the [MIT License](LICENSE). For third-party material, follow the [licensing guidance](AGENTS.md#licensing).
