@@ -4,28 +4,42 @@ Small C++ examples for learning [coost](https://github.com/idealvin/coost). Star
 
 ## Development environment
 
-- **Build system** — xmake.
-- **Primary toolchain** — MinGW-w64 with GCC on Windows.
-- **Language standard** — C++17.
+Tested on Windows x64 in Release mode with C++17, MinGW-w64 GCC 16.2.0, xmake 3.1.2, PowerShell 7.7.0 and Git for Windows 2.56.1. Put `git`, `xmake` and the intended MinGW-w64 `g++` on `PATH`.
+
+The network examples use loopback. Keep TCP ports 24601 and 24603–24606 and UDP port 24602 free, or select a different port with `--port`. The IPv6 and configured service commands below also use TCP ports 24613 and 24616. The IPv6 run requires `::1`. The optional [symbolic link check](#system-and-low-level-utilities) requires permission to create links and reports a skip if Windows denies it.
 
 ## Build and run
 
-Place the coost source checkout at `../coost`, alongside this repository. xmake builds `libco` from that checkout. If you already have the sibling checkout, use it directly. To reproduce the tested setup from the `coost-examples` directory, obtain the sibling checkout as follows.
+xmake builds `libco` and the code generator from a sibling checkout at `../coost`. The [pinned revision](scripts/coost.rev) of [aqpanaciy/coost](https://github.com/aqpanaciy/coost), a fork of [idealvin/coost](https://github.com/idealvin/coost), includes the IPv6 server shutdown fix needed by the TCP echo example and regression tests for that fix.
+
+Start in the root of a fresh copy of `coost-examples` in PowerShell. If `../coost` already exists, skip the clone and checkout commands and run the verification script below. If verification fails, use a fresh workspace to preserve your existing checkout.
 
 ```powershell
-# Replace the source path with a checkout containing the fix until it is published.
-git clone "path/to/coost" ../coost
-git -C ../coost checkout --detach c64b156ef56ed67b67099875c90bfe930849b7b9
+$pin = (Get-Content -LiteralPath scripts/coost.rev -Raw).Trim()
+git clone https://github.com/aqpanaciy/coost.git ../coost
+if ($LASTEXITCODE -ne 0) { throw 'Could not clone coost' }
+git -C ../coost checkout --detach $pin
 ```
 
-With xmake and the intended MinGW-w64 `g++` on `PATH`, run the following PowerShell commands from this repository. The first command finds the SDK root so xmake can use distributions that it does not detect automatically.
+Verify that the sibling checkout is clean and matches the pin. Then locate the MinGW-w64 SDK from `g++`, configure xmake and run the first example. Stop if any command fails.
 
 ```powershell
+.\scripts\check-coost.ps1
 $mingw = Split-Path -Parent (Split-Path -Parent (Get-Command g++).Source)
 xmake f -p mingw -a x86_64 -m release "--mingw=$mingw"
 xmake build hello_coost
 xmake run hello_coost
 ```
+
+Expect `Hello, coost!`. Build all 25 examples and run both consumers of the generated header with the following commands.
+
+```powershell
+xmake build
+xmake run rpc_generated
+xmake run json_struct
+```
+
+The build creates `build/generated/messages.h` from [messages.proto](examples/data/messages.proto). The RPC client should receive `Hello, Ada #7`, and the JSON round-trip should preserve both fields.
 
 ## Examples
 
@@ -145,7 +159,7 @@ xmake run udp_echo
 ```
 
 - `socket_tcp` (TCP 24601) queues a connection on the listener, accepts it, then sends a 32-bit length followed by a payload. Three-byte reads force the receiver to assemble the frame. After a 50 ms idle read, closing the client produces EOF on the server.
-- `tcp_echo` (TCP 24603) uses `127.0.0.1` by default and `::1` with `--ipv6`. A failed client connection gets one retry. Check for `verified=true` in each mode. Both modes use native `stop()` after the clients disconnect. The reference revision `c64b156` includes the IPv6 fix from `435e166` and its regression tests.
+- `tcp_echo` (TCP 24603) uses `127.0.0.1` by default and `::1` with `--ipv6`. A failed client connection gets one retry. Check for `verified=true` in each mode. Both modes use native `stop()` after the clients disconnect. The [pinned revision](scripts/coost.rev) includes the IPv6 fix from `435e166` and its regression tests.
 - `udp_echo` (UDP 24602) queues two datagrams of 3 and 9 bytes, including an embedded zero in the second. It echoes each packet to its sender and checks that a third read times out.
 
 ### RPC and generated data types
@@ -163,7 +177,7 @@ xmake run json_struct
 
 `rpc_generated` (TCP 24605) implements the generated `Greeter` interface and calls `Greeter.greet` with a regular `co::rpc_client`. The standalone `json_struct` example uses the same generated `Greeting` type for a JSON round-trip without opening a socket.
 
-xmake builds coost's `gen` from the sibling checkout (tested at `c64b156`) and generates `build/generated/messages.h` from [messages.proto](examples/data/messages.proto) before compiling either consumer. Edit the schema to change the interface. To force regeneration, run the following command.
+xmake builds coost's `gen` from the sibling checkout and generates `build/generated/messages.h` from [messages.proto](examples/data/messages.proto) before compiling either consumer. Edit the schema to change the interface. To force regeneration, run the following command.
 
 ```powershell
 xmake build -r generate_messages

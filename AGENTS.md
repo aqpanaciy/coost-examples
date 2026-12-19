@@ -13,7 +13,7 @@ This repository contains runnable examples that demonstrate coost APIs. Keep eac
 ## Build and verification
 
 - Use xmake for example targets and MinGW-w64 GCC on Windows as the primary toolchain. Use C++17.
-- Document how to obtain the coost dependency, including the version or revision an example uses. Keep personal paths and toolchain installation directories out of versioned build files.
+- Keep the full coost commit ID in `scripts/coost.rev`. Use that file for local and CI checkouts and run `scripts/check-coost.ps1` before verification. When updating the pin, review the dependency license link and API coverage. Keep personal paths and toolchain installation directories out of versioned build files.
 - For each example, document the xmake target, how to build and run it, any required arguments, and the expected output or behavior.
 - Build and run the affected examples with MinGW-w64 before reporting changes as verified. For a client/server example, verify the full exchange and document how to stop both programs.
 
