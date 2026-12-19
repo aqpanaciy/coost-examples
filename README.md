@@ -56,6 +56,12 @@ Each invocation checks the coost revision and working tree, configures an isolat
 
 The script prints the run directory under `build/verify/<toolchain>/reports/`. Inspect `summary.json` for the compiler, revision, scenario results and failure reasons. The same directory contains build logs, console output and crash reports. A Windows error of 1314 or 50 can skip the optional symbolic link check. Any unexpected failure returns a nonzero exit code.
 
+### GitHub Actions
+
+The [Verify examples workflow](.github/workflows/verify.yml) runs on pushes, pull requests and manual dispatches. Each compiler gets a separate Windows Server 2025 runner and a 30-minute timeout. Both jobs check out the revision from `scripts/coost.rev` and run the same verification script with xmake 3.1.2. The MinGW-w64 job uses w64devkit 2.11.0. The MSVC job uses the compiler installed on the runner.
+
+Open the workflow run in **Actions** and look under **Artifacts** for `coost-examples-mingw` and `coost-examples-msvc`. Each job uploads available reports even when verification fails. If setup fails before any reports exist, check the job log.
+
 ## Examples
 
 | Target | Demonstrates | Expected result |
