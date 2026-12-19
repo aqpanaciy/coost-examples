@@ -13,8 +13,9 @@ Small C++ examples for learning [coost](https://github.com/idealvin/coost). Star
 Place the coost source checkout at `../coost`, alongside this repository. xmake builds `libco` from that checkout. If you already have the sibling checkout, use it directly. To reproduce the tested setup from the `coost-examples` directory, obtain the sibling checkout as follows.
 
 ```powershell
-git clone https://github.com/aqpanaciy/coost.git ../coost
-git -C ../coost checkout --detach 9f4986a02ba8987e5a87117dc546d11937416b9e
+# Replace the source path with a checkout containing the fix until it is published.
+git clone "path/to/coost" ../coost
+git -C ../coost checkout --detach c64b156ef56ed67b67099875c90bfe930849b7b9
 ```
 
 With xmake and the intended MinGW-w64 `g++` on `PATH`, run the following PowerShell commands from this repository. The first command finds the SDK root so xmake can use distributions that it does not detect automatically.
@@ -144,7 +145,7 @@ xmake run udp_echo
 ```
 
 - `socket_tcp` (TCP 24601) queues a connection on the listener, accepts it, then sends a 32-bit length followed by a payload. Three-byte reads force the receiver to assemble the frame. After a 50 ms idle read, closing the client produces EOF on the server.
-- `tcp_echo` (TCP 24603) uses `127.0.0.1` by default and `::1` with `--ipv6`. A failed client connection gets one retry. Check for `verified=true` in each mode. In coost revision `9f4986a`, the built-in shutdown connection uses an IPv4 socket even for IPv6 listeners. The example supplies an IPv6 wake-up connection. On Windows the built-in attempt can still log a bind error during shutdown.
+- `tcp_echo` (TCP 24603) uses `127.0.0.1` by default and `::1` with `--ipv6`. A failed client connection gets one retry. Check for `verified=true` in each mode. Both modes use native `stop()` after the clients disconnect. The reference revision `c64b156` includes the IPv6 fix from `435e166` and its regression tests.
 - `udp_echo` (UDP 24602) queues two datagrams of 3 and 9 bytes, including an embedded zero in the second. It echoes each packet to its sender and checks that a third read times out.
 
 ### RPC and generated data types
@@ -162,7 +163,7 @@ xmake run json_struct
 
 `rpc_generated` (TCP 24605) implements the generated `Greeter` interface and calls `Greeter.greet` with a regular `co::rpc_client`. The standalone `json_struct` example uses the same generated `Greeting` type for a JSON round-trip without opening a socket.
 
-xmake builds coost's `gen` from the sibling checkout (tested at `9f4986a`) and generates `build/generated/messages.h` from [messages.proto](examples/data/messages.proto) before compiling either consumer. Edit the schema to change the interface. To force regeneration, run the following command.
+xmake builds coost's `gen` from the sibling checkout (tested at `c64b156`) and generates `build/generated/messages.h` from [messages.proto](examples/data/messages.proto) before compiling either consumer. Edit the schema to change the interface. To force regeneration, run the following command.
 
 ```powershell
 xmake build -r generate_messages

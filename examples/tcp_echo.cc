@@ -52,14 +52,6 @@ int main(int argc, char** argv) {
     const bool ok = loopback::run([&] {
         done.wait();
         while (server.conn_num() != 0) co::sleep(1);
-        // This coost revision wakes accept in stop() with an IPv4 socket.
-        // Queue a matching IPv6 connection before stop yields to the scheduler.
-        if (FLG_ipv6) {
-            go([] {
-                co::tcp_client wake("::1", FLG_port);
-                connect_client(wake);
-            });
-        }
         server.stop();
         return results[0] && results[1] && results[2];
     });
