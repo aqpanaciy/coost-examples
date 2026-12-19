@@ -4,6 +4,12 @@
 
 This repository contains runnable examples that demonstrate coost APIs. Keep each example focused on a specific use case. Put changes to the coost library in its own repository.
 
+## Licensing
+
+- Contribute original examples, sample data, scripts, and documentation under the repository's [MIT License](LICENSE).
+- Before adding third-party material, including adapted snippets, check that its terms permit the intended use and redistribution. Record its source, revision, author, and license alongside the material. Preserve required notices and identify any changes.
+- When distributing binaries, review the licenses of the linked dependencies at the revisions used for the build. Include any required license texts and notices in the distribution.
+
 ## Build and verification
 
 - Use xmake for example targets and MinGW-w64 GCC on Windows as the primary toolchain. Use C++17.

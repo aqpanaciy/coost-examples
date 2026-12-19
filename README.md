@@ -248,3 +248,11 @@ The second request supplies a number as the name. The handler returns a JSON err
 ## Documentation
 
 Source comments and in-repository documentation are written in English. Project plans, research, and design notes are kept in Notion in the developer's language. See [AGENTS.md](AGENTS.md) for repository conventions.
+
+## License
+
+The original examples, sample data, build and verification scripts, and documentation in this repository are available under the [MIT License](LICENSE).
+
+You may use, modify, and redistribute these materials, including in commercial projects. Include the copyright and permission notices from `LICENSE` in all copies or substantial portions. The software is provided without warranty.
+
+The build uses a separate checkout of coost. Before distributing binaries that include coost, review [coost's license and third-party notices](https://github.com/aqpanaciy/coost/blob/c64b156ef56ed67b67099875c90bfe930849b7b9/LICENSE.md) for the components you distribute.
