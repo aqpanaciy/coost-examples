@@ -3,7 +3,7 @@
 [![Verify examples](https://github.com/aqpanaciy/coost-examples/actions/workflows/verify.yml/badge.svg?branch=main)](https://github.com/aqpanaciy/coost-examples/actions/workflows/verify.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-Learn [coost](https://github.com/idealvin/coost) with 31 runnable C++17 examples. Build them with xmake on Windows using MinGW-w64 or MSVC.
+Learn [coost](https://github.com/idealvin/coost) with 35 runnable C++17 examples. Build them with xmake on Windows using MinGW-w64 or MSVC.
 
 - [Run your first example](#build-and-run) or [verify all examples](#verify-all-examples).
 - [Browse the examples](#examples) or [find an example by public header](API-COVERAGE.md).
@@ -40,7 +40,7 @@ xmake build hello_coost
 xmake run hello_coost
 ```
 
-Expect `Hello, coost!`. Build all 31 examples and run both consumers of the generated header with the following commands.
+Expect `Hello, coost!`. Build all 35 examples and run both consumers of the generated header with the following commands.
 
 ```powershell
 xmake build
@@ -61,7 +61,7 @@ pwsh -NoProfile -File scripts/verify.ps1 -Toolchain mingw
 pwsh -NoProfile -File scripts/verify.ps1 -Toolchain msvc
 ```
 
-Each invocation checks the coost revision and working tree, configures an isolated xmake build under `build/verify/<toolchain>/` and runs 68 scenarios across 31 targets. The runner compares output and exit codes, including the invalid flag, intentional unit test failure and both crash reports. Each process has a 30-second limit. Each crash launcher gets 40 seconds to check its child and report. Network scenarios run twice, with a check that each port can be bound before and after each run.
+Each invocation checks the coost revision and working tree, configures an isolated xmake build under `build/verify/<toolchain>/` and runs 75 scenarios across 35 targets. The runner compares output and exit codes, including the invalid flag, intentional unit test failure and both crash reports. Each process has a 30-second limit. Each crash launcher gets 40 seconds to check its child and report. Network scenarios run twice, with a check that each port can be bound before and after each run.
 
 The script prints the run directory under `build/verify/<toolchain>/reports/`. Inspect `summary.json` for the compiler, revision, scenario results and failure reasons. The same directory contains build logs, console output and crash reports. A Windows error of 1314 or 50 can skip the optional symbolic link check. Any unexpected failure returns a nonzero exit code.
 
@@ -90,6 +90,10 @@ Select a target name to open its source. The sections below the table show how t
 | [`coroutines_basic`](examples/coroutines_basic.cc) | Arguments, callbacks, sleep, scheduler IDs, and a wait group | Three squares sum to 28 over two passes |
 | [`coroutines_sync`](examples/coroutines_sync.cc) | A mutex, an auto-reset event, and a resource pool | Counts 400 increments, observes a signal and a timeout, and reuses a pooled value |
 | [`coroutines_advanced`](examples/coroutines_advanced.cc) | Manual suspension and resumption, stack detection, timers, and socket I/O | Confirms the explicit wake-up and both timeouts |
+| [`worker_pool`](examples/worker_pool.cc) | Two producers, a bounded queue and four consumers | Processes each of 1,000 IDs once for each shutdown policy |
+| [`resource_pool`](examples/resource_pool.cc) | Return resources with guards and reuse them on the same scheduler | Checks cache capacity and counts all releases |
+| [`coroutine_timeout`](examples/coroutine_timeout.cc) | Share a result across a timed wait | Verifies that a late worker still finishes after the wait expires |
+| [`coroutines_sleep`](examples/coroutines_sleep.cc) | Compare coroutine and thread sleep on one scheduler | Checks when a peer runs relative to the sleeper |
 | [`threads_and_atomics`](examples/threads_and_atomics.cc) | Thread IDs, a manual-reset event, atomic increments, and compare-and-swap | Four joined workers process 4,000 items and elect one winner |
 | [`timers_and_jobs`](examples/timers_and_jobs.cc) | Elapsed time, formatted local time, and scheduled callbacks | Verifies one-shot and periodic jobs or both calendar callbacks |
 | [`socket_tcp`](examples/socket_tcp.cc) | TCP framing with a network-order length | Reassembles 14 bytes, checks an idle timeout and observes EOF |
@@ -238,6 +242,28 @@ xmake run coroutines_advanced
 `coroutines_sync` signals an auto-reset event at the last increment. The first wait consumes that signal, so the second wait times out. Two consecutive guards in the same coroutine demonstrate reuse within a scheduler's pool. Try `xmake run coroutines_sync --co_sched_num=1` to run with a single scheduler.
 
 `coroutines_advanced` uses one scheduler so the helper can resume the suspended coroutine only after it yields. It then waits for a 30 ms timer and a 50 ms UDP read on an idle loopback socket. The OS assigns the port. The main thread waits up to five seconds for completion.
+
+#### Queues, resources and deadlines
+
+```powershell
+xmake build worker_pool
+xmake build resource_pool
+xmake build coroutine_timeout
+foreach ($n in 1, 2) {
+    xmake run worker_pool --co_sched_num=$n
+    xmake run resource_pool --co_sched_num=$n
+    xmake run coroutine_timeout --co_sched_num=$n
+}
+xmake build coroutines_sleep
+xmake run coroutines_sleep
+```
+
+The verification script checks the reported scheduler count. Use a machine with at least two logical processors for the two-scheduler runs. coost may distribute work unevenly.
+
+- `worker_pool` holds consumers back until an eight-slot queue fills. Two producers submit even and odd IDs. Each consumer takes a job before any can take a second one. The first run closes an empty queue after processing. The second closes it while inserting the last ID, then drains the outstanding work. Both lines must show `full=true consumers=4 unique=1000 remaining=0`.
+- `resource_pool` gives each of eight borrowers two simultaneous guards. With a destroy callback and capacity one, the first returned resource stays cached on its scheduler and the second is released. Each borrower checks the serial number on the next checkout. Expect `reused=8`, one idle item per scheduler that ran a borrower, then equal creation and destruction totals. The application chooses how many resources to hold at once. A global checkout limit would require separate admission control.
+- `coroutine_timeout` lets the early worker publish 42 before the deadline. The late worker waits until the caller has timed out and dropped its reference. Expect `early ready=true observed=42` and `late ready=false observed=0`, both with `worker_result=42`. The worker retains shared ownership, and the main thread waits for both coroutines.
+- `coroutines_sleep` selects one scheduler. During `co::sleep` the peer can run, giving `start peer end`. On Windows, `time::sleep` blocks that scheduler thread, giving `start end peer`. Elapsed milliseconds are illustrative. Requesting multiple schedulers for this comparison exits with status 2.
 
 ### Threads and scheduled jobs
 

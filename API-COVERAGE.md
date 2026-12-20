@@ -15,7 +15,7 @@ See [selected operations](#selected-operations) for individual checks, limits an
 | `byte_order.h` | Convert integers between host and network byte order | [socket_tcp](README.md#loopback-sockets), [encoding_and_hashes](README.md#system-and-low-level-utilities) |
 | `clist.h` | Insert and remove elements in an intrusive list | [memory_and_containers](README.md#system-and-low-level-utilities) |
 | `closure.h` | Bind arguments and show reusable and one-shot callbacks | [coroutines_basic](README.md#coroutines) |
-| `co.h` | Launch and synchronize coroutines, reuse resources, and handle timers and I/O events | [coroutines_basic, coroutines_sync, coroutines_advanced](README.md#coroutines) |
+| `co.h` | Launch and synchronize coroutines, reuse resources, and handle timers and I/O events | [coroutines_basic, coroutines_sync, coroutines_advanced](README.md#coroutines), [worker_pool, resource_pool, coroutine_timeout, coroutines_sleep](README.md#queues-resources-and-deadlines) |
 | `def.h` | Identify platform and architecture and use coost integer aliases | [system_info](README.md#system-and-low-level-utilities) |
 | `defer.h` | Clean up resources on scope exit | [files_and_paths](README.md#system-and-low-level-utilities), [fs_deep_dive](README.md#system-and-low-level-utilities) |
 | `dtoa.h` | Format floating-point values | [strings_and_numbers](README.md#strings-and-json) |
@@ -39,7 +39,7 @@ See [selected operations](#selected-operations) for individual checks, limits an
 | `tasked.h` | Run one-shot and recurring tasks and stop their scheduler | [timers_and_jobs](README.md#threads-and-scheduled-jobs), [config_reload](README.md#cli-and-configuration) |
 | `tcp.h` | Run a coroutine-based TCP client and echo server | [tcp_echo](README.md#loopback-sockets) |
 | `thread.h` | Coordinate OS threads with a synchronization event | [threads_and_atomics](README.md#threads-and-scheduled-jobs) |
-| `time.h` | Measure elapsed time and format calendar time | [timers_and_jobs](README.md#threads-and-scheduled-jobs), [system_info](README.md#system-and-low-level-utilities) |
+| `time.h` | Measure elapsed time and format calendar time | [coroutines_sleep](README.md#queues-resources-and-deadlines), [timers_and_jobs](README.md#threads-and-scheduled-jobs), [system_info](README.md#system-and-low-level-utilities) |
 | `unitest.h` | Select test groups and observe a failed expectation in the exit status | [unitest_example](README.md#unit-tests) |
 
 The [rpc_generated and json_struct examples](README.md#rpc-and-generated-data-types) use `gen` to turn a coost `.proto` file into a service interface and a JSON data type.
@@ -125,6 +125,15 @@ The header index records where each header is used. The tables below describe a 
 | --- | --- | --- | --- |
 | `fs::file`, `json::any::parse_from` | `default` | Read at most 1 KiB plus one overflow byte. Compare contents on each poll. Reject stale versions, wrong types, invalid worker counts and malformed JSON without changing either active field. | Example |
 | `co::tasked::run_every`, `stop` | `default` | Check active versions 1, 1, 2, 2, 2, 2, 2, 3. Stop from the main thread before deleting the file. The example serializes edits and polls. | Example |
+
+### Coroutine coordination
+
+| Operation | Runner case | Checked result and limit | Status |
+| --- | --- | --- | --- |
+| [worker_pool](examples/worker_pool.cc) — `co::mutex`, `co::event`, `co::wait_group` | `sched-1`, `sched-2` | Producers wait at capacity. Four consumers drain 1,000 distinct IDs exactly once in each run, whether the queue closes empty or with work pending. Queue size and shutdown policy belong to the example. | Example |
+| [resource_pool](examples/resource_pool.cc) — `co::pool`, `co::pool_guard` | `sched-1`, `sched-2` | A cache with capacity one and a destroy callback accepts two simultaneous checkouts. Verify scheduler ownership, reuse, release of excess returns and destruction of cached items at scope exit. | Observed |
+| [coroutine_timeout](examples/coroutine_timeout.cc) — timed `co::event::wait` | `sched-1`, `sched-2` | The early wait succeeds. The late wait returns false before the worker is released. Both workers publish 42 and complete. | Example |
+| [coroutines_sleep](examples/coroutines_sleep.cc) — `co::sleep`, `time::sleep` | `default` | A peer runs during coroutine sleep and after thread sleep on one Windows scheduler. Compare event order only. | Observed |
 
 ### Independent checks in coost-docs
 

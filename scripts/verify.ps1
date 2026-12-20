@@ -173,6 +173,15 @@ function Invoke-Suite {
     Invoke-Example coroutines_basic 'Sum of squares over two passes: 28'
     Invoke-Example coroutines_sync 'count=400 signaled=true timed_out=true reused=true'
     Invoke-Example coroutines_advanced @('on_stack=true', 'resumed=true timer_timeout=true io_timeout=true')
+    foreach ($n in 1, 2) {
+        $mode = @{ Case = "sched-$n"; Arguments = @("--co_sched_num=$n") }
+        Invoke-Example worker_pool @("schedulers=$n", 'close=empty full=true consumers=4 unique=1000 remaining=0',
+            'close=nonempty full=true consumers=4 unique=1000 remaining=0') @mode
+        Invoke-Example resource_pool @("schedulers=$n reused=8", 'created=', 'destroyed=') @mode
+        Invoke-Example coroutine_timeout @("schedulers=$n", 'early ready=true observed=42 worker_result=42',
+            'late ready=false observed=0 worker_result=42') @mode
+    }
+    Invoke-Example coroutines_sleep @('co::sleep start peer end', 'time::sleep start end peer')
     Invoke-Example threads_and_atomics @('processed=4000', 'winners=1')
     Invoke-Example timers_and_jobs @('run_in #1', 'run_every #2', 'completed=true')
     Invoke-Example timers_and_jobs @('run_at #1', 'run_daily #1', 'completed=true') -Case calendar -Arguments '--calendar'
