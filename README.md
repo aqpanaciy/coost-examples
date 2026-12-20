@@ -3,7 +3,7 @@
 [![Verify examples](https://github.com/aqpanaciy/coost-examples/actions/workflows/verify.yml/badge.svg?branch=main)](https://github.com/aqpanaciy/coost-examples/actions/workflows/verify.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-Learn [coost](https://github.com/idealvin/coost) with 42 runnable C++17 examples. Build them with xmake on Windows using MinGW-w64 or MSVC.
+Learn [coost](https://github.com/idealvin/coost) with 46 runnable C++17 examples. Build them with xmake on Windows using MinGW-w64 or MSVC.
 
 - [Run your first example](#build-and-run) or [verify all examples](#verify-all-examples).
 - [Browse the examples](#examples) or [find an example by public header](API-COVERAGE.md).
@@ -40,7 +40,7 @@ xmake build hello_coost
 xmake run hello_coost
 ```
 
-Expect `Hello, coost!`. Build all 42 examples and run both consumers of the generated header with the following commands.
+Expect `Hello, coost!`. Build all 46 examples and run both consumers of the generated header with the following commands.
 
 ```powershell
 xmake build
@@ -61,7 +61,7 @@ pwsh -NoProfile -File scripts/verify.ps1 -Toolchain mingw
 pwsh -NoProfile -File scripts/verify.ps1 -Toolchain msvc
 ```
 
-Each invocation checks the coost revision and working tree, configures an isolated xmake build under `build/verify/<toolchain>/` and runs the regular group of 92 scenarios across all 42 targets. Explicitly passing `-Group regular` has the same effect. The runner compares output and exit codes, including the invalid flag, intentional unit test failure and both crash reports. Each process has a 30-second limit. Each crash launcher gets 40 seconds to check its child and report. Network scenarios run twice, with a check that each port can be bound before and after each run.
+Each invocation checks the coost revision and working tree, configures an isolated xmake build under `build/verify/<toolchain>/` and runs the regular group of 112 scenarios across all 46 targets. Explicitly passing `-Group regular` has the same effect. The runner compares output and exit codes, including the invalid flag, intentional unit test failure and both crash reports. Each process has a 30-second limit. Each crash launcher gets 40 seconds to check its child and report. Network scenarios run twice, with a check that each port can be bound before and after each run.
 
 Run the long group separately to build only [coroutines_scale](#coroutine-load) and its dependencies and check 20,000 coroutines. The default GitHub Actions jobs run the regular group.
 
@@ -87,6 +87,10 @@ Select a target name to open its source. The sections below the table show how t
 | [`hello_coost`](examples/hello_coost.cc) | Including `co/all.h`, linking `libco`, and calling `co::println` | Prints `Hello, coost!` and exits with status zero |
 | [`flags_config`](examples/flags_config.cc) | Typed flags, aliases, parse callbacks, config files and worker threads | Shows effective settings, arguments and the order of configuration overrides |
 | [`config_reload`](examples/config_reload.cc) | Poll a JSON file and validate updates | Keeps the last working settings through invalid edits and applies a correction |
+| [`cli_skeleton`](examples/cli_skeleton.cc) | Combine flags, configuration, file input and logging | Reports the input line count on the console and in a log |
+| [`checksum_manifest`](examples/checksum_manifest.cc) | Walk a temporary tree and stream two digests per file | Writes a sorted JSON manifest and detects changed or missing files |
+| [`csv_to_json`](examples/csv_to_json.cc) | Convert a small unquoted job table into typed JSON | Reopens the output and checks the row count and serialized values |
+| [`json_validate`](examples/json_validate.cc) | Validate a job or an array of jobs | Lists violations in schema order with a path for each field |
 | [`strings_and_numbers`](examples/strings_and_numbers.cc) | Search, replacement, splitting, self-append, binary strings, and numeric conversion | Prints the search results, converted values, and detected parse error |
 | [`text_parsing`](examples/text_parsing.cc) | Trim and validate a record, split fields, escape text and format a pointer | Preserves commas in the label and reports invalid fields |
 | [`json_roundtrip`](examples/json_roundtrip.cc) | Reading, validating, editing, and serializing JSON | Prints the updated object and verifies its fields after parsing it again |
@@ -176,6 +180,78 @@ The example writes its own JSON file under `build/reload-…` and polls it once 
 | Corrected update | 3 | 6 |
 
 Only a newer integer version with an integer worker count from 1 to 8 replaces the active settings. Expect `applied version=3 workers=6` followed by `scheduler stopped, cleanup=true`. No manual edits are needed.
+
+### Console utilities
+
+Run these commands from the repository root. The [shared file helpers](examples/utility_io.h) accept text inputs up to 1 MiB without embedded zero bytes. Use UTF-8 without a byte order mark. The checksum example reads its binary fixture separately.
+
+| Executable status | Meaning |
+| --- | --- |
+| 0 | The utility completed successfully. |
+| 1 | An internal check, read, output write or cleanup failed. |
+| 2 | The application rejected input, found a manifest mismatch or refused an existing output path. |
+
+These codes apply after flag parsing. On the [pinned revision](scripts/coost.rev), the coost parser can print an error and exit with 0 before application code runs. Help, version and config generation also exit inside the parser. Check the expected diagnostic or generated file as well as the process status. For intentional failures, run the executable directly to inspect its status with `$LASTEXITCODE`.
+
+#### Generate and check a manifest
+
+```powershell
+xmake build checksum_manifest
+xmake run checksum_manifest
+xmake run checksum_manifest --scenario=changed
+xmake run checksum_manifest --scenario=missing
+```
+
+Each invocation creates its own tree under `build/`. The JSON array lists an empty `a.txt`, a 130-byte `data/payload.bin` with an embedded zero, and `z.txt` in relative path order. MD5 and SHA-256 consume the same 64-byte chunks. The example prints the manifest, reads it back and scans again, excluding `manifest.json` itself.
+
+Expect `files=3 manifest_verified=true`. The two negative cases modify the last byte without changing the file size or delete the file. They report `Changed: data/payload.bin` or `Missing: data/payload.bin` and exit with 2. All three runs should print `cleanup=true`. Only the generated tree is modified.
+
+#### Convert and validate jobs
+
+```powershell
+xmake build csv_to_json
+xmake build json_validate
+xmake run csv_to_json
+$jobs = "build/jobs-$([guid]::NewGuid().ToString('N')).json"
+xmake run csv_to_json "--output=$jobs"
+xmake run json_validate "--input=$jobs"
+xmake run csv_to_json --input=examples/data/jobs-semicolon.csv "--separator=;"
+xmake run json_validate
+xmake run json_validate --input=examples/data/invalid-job.json
+xmake run csv_to_json --input=examples/data/quoted.csv
+```
+
+The converter reads [jobs.csv](examples/data/jobs.csv) by default and prints `rows=3 roundtrip=true` with the output path. Without `--output` it chooses a new file under `build/`. For a custom path, create the parent directory first and choose an unused filename.
+
+- Use the exact header `name,retries,enabled,note` or the [semicolon equivalent](examples/data/jobs-semicolon.csv). Each subsequent line must have four fields. LF and CRLF are accepted. Spaces and tabs around each field are trimmed.
+- Only the final note may be empty. Retries use decimal digits from 0 to 10 without leading zeros. The enabled field accepts `true`, `false`, `1` or `0`. The output contains JSON numbers and booleans.
+- Blank records, double quotes, embedded delimiters and multiline fields are unsupported. The [quoted sample](examples/data/quoted.csv) fails on line 3 before output is written. Line numbers include the header.
+
+The validator reads [job.json](examples/data/job.json) by default or accepts a nonempty array such as the converted table. Expect `jobs=1 errors=0` or `jobs=3 errors=0`. Every job needs a nonempty string `name`, an integer `retries` from 0 through 10 and a boolean `enabled`. The optional `note` must be a string. Extra keys are ignored. Array paths start at `$[0]`.
+
+The [invalid job](examples/data/invalid-job.json) exits with 2 and reports all three problems in this order.
+
+```text
+$.name: required
+$.retries: expected 0..10
+$.enabled: expected boolean
+jobs=1 errors=3
+```
+
+#### Start a command-line utility
+
+```powershell
+xmake build cli_skeleton
+xmake run cli_skeleton --help
+xmake run cli_skeleton --version
+xmake run cli_skeleton examples/data/cli.conf
+xmake run cli_skeleton examples/data/cli.conf --label=override
+xmake run cli_skeleton --mkconf
+```
+
+The version is `cli_skeleton 1.0`. The [sample configuration](examples/data/cli.conf) produces `label=from-file input=examples/data/jobs.csv lines=4` on the console and in `build/cli-logs/cli_skeleton.log`. Override the label or use `--input` (alias `-i`) for another file. The logger is closed on return from the application.
+
+`--mkconf` writes `cli_skeleton.conf` beside the executable and can replace an existing config there. The automated check runs a copy in its own report directory, checks the generated settings and loads them again. See [flags_config](#cli-and-configuration) for parser callbacks and precedence.
 
 ### Strings and JSON
 

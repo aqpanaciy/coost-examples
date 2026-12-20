@@ -1,0 +1,4 @@
+name,retries,enabled,note
+ alpha , 2 , true , first job
+beta,0,false,
+gamma,10,1,ready

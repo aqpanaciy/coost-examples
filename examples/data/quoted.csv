@@ -1,0 +1,3 @@
+name,retries,enabled,note
+ok,1,true,
+bad,0,false,"one,two"

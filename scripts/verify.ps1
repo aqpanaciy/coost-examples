@@ -39,7 +39,8 @@ function Invoke-Example {
     param(
         [string]$Target, [string[]]$Expect, [string[]]$Arguments = @(),
         [string]$Case = 'default', [int]$ExitCode = 0, [int]$Port = 0,
-        [string]$Reject, [string]$LogFile
+        [string]$Reject, [string]$LogFile,
+        [string]$OutputFile, [string[]]$FileExpect
     )
     $id = "$Target-$Case"
     $record = [ordered]@{
@@ -55,6 +56,11 @@ function Invoke-Example {
     $watch = [Diagnostics.Stopwatch]::StartNew()
     try {
         $exe = "$bin/$Target.exe"
+        if ($Target -eq 'cli_skeleton' -and $Case -eq 'generate') {
+            # --mkconf writes beside the executable. Leave the developer's config alone.
+            Copy-Item -LiteralPath $exe -Destination $work
+            $exe = "$work/cli_skeleton.exe"
+        }
         $timeout = 30
         $info = $process.StartInfo
         $info.WorkingDirectory = $work
@@ -91,7 +97,13 @@ function Invoke-Example {
         if ($Port) { Assert-PortFree $endpoint ($Target -eq 'udp_echo') }
         if ($record.exitCode -ne $ExitCode) { throw "Expected exit $ExitCode, got $($record.exitCode)" }
         $output = $output -replace '\x1b\[[0-9;]*m', ''
-        $texts = @($output)
+        if ($OutputFile) {
+            $saved = Get-Content -LiteralPath "$work/$OutputFile" -Raw
+            foreach ($part in $FileExpect) {
+                if (!$saved.Contains($part)) { throw "Missing content in ${OutputFile}: $part" }
+            }
+        }
+        $texts = @($output.Replace("`r`n", "`n"))
         if ($LogFile) { $texts += Get-Content "$work/$LogFile" -Raw }
         foreach ($value in $texts) {
             foreach ($part in $Expect) {
@@ -159,6 +171,39 @@ function Invoke-Suite {
     Invoke-Example json_roundtrip @('"enabled":true', 'JSON round-trip verified')
     Set-Content "$work/invalid.json" '{'
     Invoke-Example json_roundtrip 'Invalid JSON:' -Case invalid -Arguments 'invalid.json' -ExitCode 2
+    Invoke-Example checksum_manifest @('files=3 manifest_verified=true', 'cleanup=true')
+    Invoke-Example checksum_manifest @('Changed: data/payload.bin', 'cleanup=true') -Case changed -Arguments '--scenario=changed' -ExitCode 2
+    Invoke-Example checksum_manifest @('Missing: data/payload.bin', 'cleanup=true') -Case missing -Arguments '--scenario=missing' -ExitCode 2
+
+    Invoke-Example csv_to_json 'rows=3 roundtrip=true' -Arguments '--output=jobs.json' -OutputFile jobs.json -FileExpect @(
+        '{"name":"alpha","retries":2,"enabled":true,"note":"first job"}',
+        '{"name":"beta","retries":0,"enabled":false,"note":""}',
+        '{"name":"gamma","retries":10,"enabled":true,"note":"ready"}')
+    Invoke-Example csv_to_json 'rows=1 roundtrip=true' -Case semicolon -Arguments @(
+        '--input=examples/data/jobs-semicolon.csv', '--separator=;', '--output=other.json') -OutputFile other.json -FileExpect '"enabled":false,"note":"one,two"'
+    Invoke-Example csv_to_json 'Line 3: quoted fields are unsupported' -Case quoted -ExitCode 2 -Arguments '--input=examples/data/quoted.csv'
+    Set-Content "$work/bad.csv" @('name,retries,enabled,note', 'sample,abc,true,')
+    Invoke-Example csv_to_json 'Line 2: expected retries 0..10' -Case number -ExitCode 2 -Arguments '--input=bad.csv'
+    Set-Content "$work/bad.csv" @('name,retries,enabled,note', 'sample,3,,')
+    Invoke-Example csv_to_json 'Line 2: invalid enabled flag' -Case empty -ExitCode 2 -Arguments '--input=bad.csv'
+    Invoke-Example csv_to_json 'Cannot write file:' -Case write-error -ExitCode 1 -Arguments '--output=no-directory/jobs.json'
+    Invoke-Example csv_to_json 'Output already exists:' -Case existing -ExitCode 2 -Arguments '--output=jobs.json'
+
+    Invoke-Example json_validate 'jobs=1 errors=0'
+    Invoke-Example json_validate 'jobs=3 errors=0' -Case converted -Arguments '--input=jobs.json'
+    $errors = @('$.name: required', '$.retries: expected 0..10', '$.enabled: expected boolean', 'jobs=1 errors=3')
+    Invoke-Example json_validate ($errors -join "`n") -Case violations -ExitCode 2 -Arguments '--input=examples/data/invalid-job.json'
+    Invoke-Example json_validate '$: invalid JSON' -Case syntax -ExitCode 2 -Arguments '--input=invalid.json'
+
+    Invoke-Example cli_skeleton 'label=from-file input=examples/data/jobs.csv lines=4' -Case config -Arguments @(
+        'examples/data/cli.conf', '--log_dir=cli') -LogFile 'cli/cli_skeleton.log'
+    Invoke-Example cli_skeleton @('-input,i', '-label', '-mkconf') -Case help -Arguments '--help'
+    Invoke-Example cli_skeleton 'cli_skeleton 1.0' -Case version -Arguments '--version'
+    Invoke-Example cli_skeleton -Case generate -Arguments '--mkconf' -OutputFile cli_skeleton.conf -FileExpect @(
+        'input = examples/data/job.json', 'label = sample')
+    Invoke-Example cli_skeleton 'label=sample input=examples/data/job.json lines=5' -Case generated -Arguments 'cli_skeleton.conf'
+    Invoke-Example cli_skeleton 'Cannot open input:' -Case missing -Arguments '--input=missing.txt' -ExitCode 2
+
     Invoke-Example logging @('Logging example started', 'Sample warning') -Reject 'Debug message' -Arguments @(
         '--min_log_level=1', '--log_dir=normal') -LogFile 'normal/logging.log'
     Invoke-Example logging 'Cannot open missing.txt' -Case missing -ExitCode 2 -Arguments @(

@@ -17,25 +17,25 @@ See [selected operations](#selected-operations) for individual checks, limits an
 | `closure.h` | Bind arguments and show reusable and one-shot callbacks | [coroutines_basic](README.md#coroutines) |
 | `co.h` | Launch and synchronize coroutines, reuse resources, and handle timers and I/O events | [coroutines_basic, coroutines_sync, coroutines_advanced](README.md#coroutines), [worker_pool, resource_pool, coroutine_timeout, coroutines_sleep](README.md#queues-resources-and-deadlines), [coroutines_scale](README.md#coroutine-load), [unitest_async](README.md#test-coroutine-results) |
 | `def.h` | Identify platform and architecture and use coost integer aliases | [system_info](README.md#system-and-low-level-utilities) |
-| `defer.h` | Clean up resources on scope exit | [files_and_paths](README.md#system-and-low-level-utilities), [fs_deep_dive](README.md#system-and-low-level-utilities) |
+| `defer.h` | Clean up resources on scope exit | [files_and_paths](README.md#system-and-low-level-utilities), [fs_deep_dive](README.md#system-and-low-level-utilities), [checksum_manifest](README.md#generate-and-check-a-manifest) |
 | `dtoa.h` | Format floating-point values | [strings_and_numbers](README.md#strings-and-json) |
 | `error.h` | Retrieve an error code and print its message | [logging](README.md#logging-and-crash-diagnostics) |
-| `flag.h` | Parse typed flags, inspect callbacks and help, and override a configuration file | [flags_config](README.md#cli-and-configuration) |
-| `fs.h` | Create, inspect, move, and remove temporary files and directories | [files_and_paths](README.md#system-and-low-level-utilities), [fs_deep_dive](README.md#system-and-low-level-utilities), [config_reload](README.md#cli-and-configuration) |
-| `json.h` | Parse, construct, update, and serialize nested JSON | [json_roundtrip](README.md#strings-and-json), [json_inspect](README.md#strings-and-json), [config_reload](README.md#cli-and-configuration) |
-| `log.h` | Configure log levels and output, then capture a crash report | [logging and crash_report](README.md#logging-and-crash-diagnostics), [log_sink](README.md#logging-and-crash-diagnostics) |
-| `md5.h` | Compare an MD5 digest against a known test vector | [encoding_and_hashes](README.md#system-and-low-level-utilities), [hash_streaming](README.md#system-and-low-level-utilities) |
+| `flag.h` | Parse typed flags, inspect callbacks and help, and override a configuration file | [flags_config](README.md#cli-and-configuration), [cli_skeleton](README.md#start-a-command-line-utility) |
+| `fs.h` | Create, inspect, move, and remove temporary files and directories | [files_and_paths](README.md#system-and-low-level-utilities), [fs_deep_dive](README.md#system-and-low-level-utilities), [config_reload](README.md#cli-and-configuration), [checksum_manifest](README.md#generate-and-check-a-manifest), [csv_to_json, json_validate](README.md#convert-and-validate-jobs), [cli_skeleton](README.md#start-a-command-line-utility) |
+| `json.h` | Parse, construct, update, and serialize nested JSON | [json_roundtrip](README.md#strings-and-json), [json_inspect](README.md#strings-and-json), [config_reload](README.md#cli-and-configuration), [checksum_manifest](README.md#generate-and-check-a-manifest), [csv_to_json, json_validate](README.md#convert-and-validate-jobs) |
+| `log.h` | Configure log levels and output, then capture a crash report | [logging and crash_report](README.md#logging-and-crash-diagnostics), [log_sink](README.md#logging-and-crash-diagnostics), [cli_skeleton](README.md#start-a-command-line-utility) |
+| `md5.h` | Compare an MD5 digest against a known test vector | [encoding_and_hashes](README.md#system-and-low-level-utilities), [hash_streaming](README.md#system-and-low-level-utilities), [checksum_manifest](README.md#generate-and-check-a-manifest) |
 | `mem.h` | Allocate aligned memory and manage object lifetime with coost pointers | [memory_and_containers](README.md#system-and-low-level-utilities) |
 | `murmur_hash.h` | Hash known inputs and compare against expected values | [encoding_and_hashes](README.md#system-and-low-level-utilities) |
 | `os.h` | Inspect process information, executable paths, and environment variables | [system_info](README.md#system-and-low-level-utilities) |
-| `path.h` | Join, normalize, and inspect paths | [files_and_paths](README.md#system-and-low-level-utilities), [fs_deep_dive](README.md#system-and-low-level-utilities) |
+| `path.h` | Join, normalize, and inspect paths | [files_and_paths](README.md#system-and-low-level-utilities), [fs_deep_dive](README.md#system-and-low-level-utilities), [checksum_manifest](README.md#generate-and-check-a-manifest) |
 | `print.h` | Print with `co::println`, including from two threads | [hello_coost](README.md#build-and-run), [flags_config](README.md#cli-and-configuration) |
 | `rand.h` | Generate bounded values and strings, and replay seeded sequences | [random_values](README.md#system-and-low-level-utilities) |
 | `rpc.h` | Register a service and exchange JSON requests and responses | [rpc_manual, rpc_generated, rpc_multi_service, rpc_timeout](README.md#rpc-and-generated-data-types) |
-| `sha256.h` | Compare a SHA-256 digest against a known test vector | [encoding_and_hashes](README.md#system-and-low-level-utilities), [hash_streaming](README.md#system-and-low-level-utilities) |
+| `sha256.h` | Compare a SHA-256 digest against a known test vector | [encoding_and_hashes](README.md#system-and-low-level-utilities), [hash_streaming](README.md#system-and-low-level-utilities), [checksum_manifest](README.md#generate-and-check-a-manifest) |
 | `sock.h` | Exchange loopback messages over low-level TCP and UDP sockets | [socket_tcp, udp_echo, binary_protocol, retry_backoff](README.md#loopback-sockets) |
 | `stl.h` | Count list items with a hash map and look up frequencies in sorted key order | [memory_and_containers](README.md#system-and-low-level-utilities) |
-| `string.h` | Modify strings, search substrings, and convert numbers | [strings_and_numbers](README.md#strings-and-json), [text_parsing](README.md#strings-and-json) |
+| `string.h` | Modify strings, search substrings, and convert numbers | [strings_and_numbers](README.md#strings-and-json), [text_parsing](README.md#strings-and-json), [csv_to_json, json_validate](README.md#convert-and-validate-jobs) |
 | `tasked.h` | Run one-shot and recurring tasks and stop their scheduler | [timers_and_jobs](README.md#threads-and-scheduled-jobs), [config_reload](README.md#cli-and-configuration) |
 | `tcp.h` | Run a coroutine-based TCP client and echo server | [tcp_echo, tcp_lifecycle, retry_backoff](README.md#loopback-sockets) |
 | `thread.h` | Coordinate OS threads with a synchronization event | [threads_and_atomics](README.md#threads-and-scheduled-jobs) |
@@ -156,6 +156,17 @@ The runner adds `-1` and `-2` to the case names below. Both passes check that th
 | [binary_protocol](examples/binary_protocol.cc) — `hton16`, `hton32`, `ntoh16`, `ntoh32`, `recvn`, `recv` | `frames` | Compare the valid header with fixed wire bytes. Read a binary body in chunks and distinguish unsupported version, type, premature EOF and length above 1 KiB. | Example |
 | [rpc_multi_service](examples/rpc_multi_service.cc) — `add_service`, `call` | `services` | Three clients get matching service names and IDs, pong and an unknown-method error. Only six application calls reach the counter. | Example |
 | [rpc_timeout](examples/rpc_timeout.cc) — `call`, `co::timeout`, `log::set_write_cb` | `timeout` | A receive timeout preserves the sentinel and logs an error. Verify recovery with the same client before and after the delayed handler finishes. The drain check depends on the pinned TCP log format. | Observed |
+
+### Console utilities
+
+| Operation | Runner case | Checked result and limit | Status |
+| --- | --- | --- | --- |
+| [checksum_manifest](examples/checksum_manifest.cc) — `fs::dir`, `fs::file`, MD5 and SHA-256 updates | `default`, `changed`, `missing` | Sort three relative paths, compare the binary file with one-shot digests, reread JSON and rescan without the manifest. A same-length edit or missing file returns 2. Remove the private tree in all cases. | Example |
+| [csv_to_json](examples/csv_to_json.cc) — `split`, `trim`, `stoi`, `stob`, `json::array` | `default`, `semicolon`, `quoted`, `number`, `empty` | Preserve an empty last field, check typed output after reading it back and report the input line for bad data. The four-column dialect has no quoting or escaping. | Example |
+| CSV file output | `write-error`, `existing` | A missing output directory causes exit 1. An existing output path is rejected with exit 2. | Example |
+| [json_validate](examples/json_validate.cc) — `parse_from`, `has_member`, `get`, type checks | `default`, `converted`, `violations`, `syntax` | Accept one job or a nonempty array. Check three ordered diagnostics for a missing name, invalid range and wrong type. Report malformed JSON separately. | Example |
+| [cli_skeleton](examples/cli_skeleton.cc) — `flag::parse`, `log::info`, `log::close` | `config`, `missing` | Check the configured input and line count in the console and log. An unavailable input file returns 2 after flag parsing. | Example |
+| Built-in commands and generated configuration | `help`, `version`, `generate`, `generated` | Verify help, version and the file written next to a private executable copy. Read its settings back in a separate process. The parser exits early for built-in commands. | Observed |
 
 ### Independent checks in coost-docs
 
