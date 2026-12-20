@@ -19,7 +19,7 @@ The network examples use loopback. For the regular suite, keep TCP ports 24601, 
 
 ## Build and run
 
-xmake builds `libco` and the code generator from a sibling checkout at `../coost`. The [pinned revision](scripts/coost.rev) of [aqpanaciy/coost](https://github.com/aqpanaciy/coost), a fork of [idealvin/coost](https://github.com/idealvin/coost), includes the IPv6 server shutdown fix needed by the TCP echo example and regression tests for that fix.
+xmake builds `libco` and the code generator from a sibling checkout at `../coost`. The [pinned revision](scripts/coost.rev) of [aqpanaciy/coost](https://github.com/aqpanaciy/coost), a fork of [idealvin/coost](https://github.com/idealvin/coost), includes the IPv6 server shutdown fix needed by the TCP echo example and regression tests for that fix. It also includes the [JSON string comparison and escaping fix](https://github.com/aqpanaciy/coost/commit/0ee31c1245c2f50e2688f0f623693f71553ce4d3).
 
 Start in the root of a fresh copy of `coost-examples` in PowerShell. If `../coost` already exists, skip the clone and checkout commands and run the verification script below. If verification fails, use a fresh workspace to preserve your existing checkout.
 
@@ -69,7 +69,7 @@ pwsh -NoProfile -File scripts/verify.ps1 -Toolchain mingw -CatalogOnly
 
 [The catalog check](scripts/check-catalog.ps1) runs after xmake configuration for both groups. It compares xmake targets with source names, the README table, [header index](API-COVERAGE.md) and registered scenarios. It checks local links, heading anchors and documented counts. The full run also compares the reported scenario IDs against the selected group.
 
-Each full invocation checks the coost revision and working tree, configures an isolated xmake build under `build/verify/<toolchain>/` and runs the regular group of 116 scenarios across all 47 targets. Explicitly passing `-Group regular` has the same effect. The runner compares output and exit codes, including the invalid flag, intentional unit test failure and both crash reports. Each process has a 30-second limit. Each crash launcher gets 40 seconds to check its child and report. Network scenarios run twice, with a check that each port can be bound before and after each run.
+Each full invocation checks the coost revision and working tree, configures an isolated xmake build under `build/verify/<toolchain>/` and runs the regular group of 121 scenarios across all 47 targets. Explicitly passing `-Group regular` has the same effect. The runner compares output and exit codes, including the invalid flag, intentional unit test failure and both crash reports. Each process has a 30-second limit. Each crash launcher gets 40 seconds to check its child and report. Network scenarios run twice, with a check that each port can be bound before and after each run.
 
 Long scenarios: 1. Run this group separately to build only [coroutines_scale](#coroutine-load) and its dependencies and check 20,000 coroutines. The default GitHub Actions jobs run the regular group.
 
@@ -236,6 +236,8 @@ The converter reads [jobs.csv](examples/data/jobs.csv) by default and prints `ro
 - Only the final note may be empty. Retries use decimal digits from 0 to 10 without leading zeros. The enabled field accepts `true`, `false`, `1` or `0`. The output contains JSON numbers and booleans.
 - Blank records, double quotes, embedded delimiters and multiline fields are unsupported. The [quoted sample](examples/data/quoted.csv) fails on line 3 before output is written. Line numbers include the header.
 
+The CSV reader rejects a literal NUL byte with exit code 2. A note containing byte `0x01` is valid input. The output must encode it as `\u0001`. The verification script reads the file with the strict `System.Text.Json` parser in PowerShell and compares the decoded note with the original bytes.
+
 The validator reads [job.json](examples/data/job.json) by default or accepts a nonempty array such as the converted table. Expect `jobs=1 errors=0` or `jobs=3 errors=0`. Every job needs a nonempty string `name`, an integer `retries` from 0 through 10 and a boolean `enabled`. The optional `note` must be a string. Extra keys are ignored. Array paths start at `$[0]`.
 
 The [invalid job](examples/data/invalid-job.json) exits with 2 and reports all three problems in this order.
@@ -270,9 +272,12 @@ xmake run strings_and_numbers
 xmake build json_roundtrip
 xmake run json_roundtrip
 xmake run json_roundtrip examples/data/job.json
+xmake run json_roundtrip examples/data/job-controls.json
 ```
 
 The strings example checks both self-append overloads, embedded null bytes, and numeric parsing. The JSON example defaults to `examples/data/job.json`, sets `enabled` to `true`, and adds an array at `metadata.tags`. To try error handling, pass a file containing malformed JSON, an object without `name`, or an object whose `name` or `retries` has the wrong type. Each case prints a diagnostic and exits with status 2.
+
+The [control character fixture](examples/data/job-controls.json) stores the name `A\u0000B`. Expect the same escape in the printed JSON and `JSON round-trip verified`. The runner also checks `\u0001`, `\u001f`, newline and tab. Parsing the output with `System.Text.Json` catches raw control characters even if coost reads back its own output successfully.
 
 #### Parsing a record
 
@@ -292,8 +297,11 @@ The last command intentionally exits the example with status 2 and prints `Inval
 ```powershell
 xmake build json_inspect
 xmake run json_inspect
+xmake run json_inspect --embedded-zero
 xmake run json_inspect --invalid
 ```
+
+With `--embedded-zero`, expect `full match=true prefix match=false suffix differs=true`. The three bytes of `A\u0000B` match both `co::string` and `std::string` constructed with an explicit length. Neither `A` nor `A\u0000C` is equal to that value.
 
 The example visits each member and checks the name, boolean flag and ordered IDs after parsing both compact and pretty output. A 512-byte ASCII value occupies 514 bytes with quotes in `dbg()`. At 513 bytes the pinned revision shows only the first 32 characters and three dots. Use `str()` for the complete data. Deleting index 1 from independent copies of `[1,2,3,4]` prints `remove=[1,4,3] erase=[1,3,4]`. The last command feeds an incomplete object to the parser, prints `Invalid JSON: incomplete object` and exits the example with status 2.
 
@@ -582,4 +590,4 @@ The original examples, sample data, build and verification scripts, and document
 
 You may use, modify, and redistribute these materials, including in commercial projects. Include the copyright and permission notices from `LICENSE` in all copies or substantial portions. The software is provided without warranty.
 
-The build uses a separate checkout of coost. Before distributing binaries that include coost, review [coost's license and third-party notices](https://github.com/aqpanaciy/coost/blob/c64b156ef56ed67b67099875c90bfe930849b7b9/LICENSE.md) for the components you distribute.
+The build uses a separate checkout of coost. Before distributing binaries that include coost, review [coost's license and third-party notices](https://github.com/aqpanaciy/coost/blob/0ee31c1245c2f50e2688f0f623693f71553ce4d3/LICENSE.md) for the components you distribute.

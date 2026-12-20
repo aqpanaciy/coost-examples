@@ -1,7 +1,21 @@
 #include "co/json.h"
 #include "co/print.h"
 
+#include <string>
 #include <string_view>
+
+static bool check_embedded_zero() {
+    const auto value = json::parse(R"("A\u0000B")");
+    // A C string ends at the first zero. Use explicit lengths for all three bytes.
+    const co::string bytes("A\0B", 3);
+    const std::string text("A\0B", 3);
+    const bool full = value.is_string() && value.string_size() == 3 &&
+                      value.as_string() == bytes && value == bytes && value == text;
+    const bool prefix = value == "A" || value == co::string("A") || value == std::string("A");
+    const bool different = value != co::string("A\0C", 3) && value != std::string("A\0C", 3);
+    co::println("full match=", full, " prefix match=", prefix, " suffix differs=", different);
+    return full && !prefix && different;
+}
 
 static bool inspect(const json::any& job) {
     if (!job.is_object() || job.object_size() != 3) return false;
@@ -37,9 +51,12 @@ static bool check_debug_output() {
 }
 
 int main(int argc, char** argv) {
+    if (argc == 2 && std::string_view(argv[1]) == "--embedded-zero") {
+        return check_embedded_zero() ? 0 : 1;
+    }
     const bool malformed = argc == 2 && std::string_view(argv[1]) == "--invalid";
     if (argc > 1 && !malformed) {
-        co::println("Usage: json_inspect [--invalid]");
+        co::println("Usage: json_inspect [--embedded-zero | --invalid]");
         return 2;
     }
     json::any job;

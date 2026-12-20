@@ -53,7 +53,7 @@ The [JSON service](README.md#json-service) combines `flag.h`, `co.h`, `json.h`, 
 The [catalog check](scripts/check-catalog.ps1) checks header names and example links. It does not infer operation coverage from includes. The tables below describe a subset of operations checked by [verify.ps1](scripts/verify.ps1). Use the target and case names to find the corresponding records in `summary.json`.
 
 - **Contract** checks behavior documented by the public API or the standard container type.
-- **Observed** checks behavior of [coost c64b156](https://github.com/aqpanaciy/coost/tree/c64b156). Recheck it when changing the pin.
+- **Observed** checks behavior of [coost 0ee31c1](https://github.com/aqpanaciy/coost/tree/0ee31c1245c2f50e2688f0f623693f71553ce4d3). Recheck it when changing the pin.
 - **Example** checks a rule chosen by this application.
 
 ### [flags_config](examples/flags_config.cc)
@@ -91,10 +91,12 @@ The [catalog check](scripts/check-catalog.ps1) checks header names and example l
 | `co::stoi`, `co::stob` | `zero`, `number`, `boolean` | Check the error flag for each conversion. Zero and false are valid, while invalid fields produce distinct diagnostics and exit 2. | Example |
 | `escape`, `unescape`, `co::ptoh` | `default` | Restore a newline, quotes and a backslash. Check a 0x prefix and hexadecimal digits without assuming an address. | Observed |
 
-### [json_inspect](examples/json_inspect.cc)
+### [json_inspect](examples/json_inspect.cc) and [json_roundtrip](examples/json_roundtrip.cc)
 
 | Operation | Runner case | Checked result and limit | Status |
 | --- | --- | --- | --- |
+| `json_inspect` — `string_size`, `operator==`, `operator!=` | `embedded-zero` | Compare all three bytes of `A\u0000B` with explicit-length strings. Reject a prefix and a changed suffix. | Example |
+| `json_roundtrip` — `str`, `parse` | `zero`, `controls` | Check exact escapes for NUL, U+0001, U+001F, newline and tab. Independently parse the output and compare the decoded name using ordinal equality. | Observed |
 | Iteration, `get`, `str`, `pretty`, `parse_from` | `default`, `malformed` | Compare typed fields and ordered IDs after both round-trips. An incomplete object produces exit 2. Object key order is irrelevant. | Example |
 | `dbg` | `default` | A 512-byte ASCII string is complete. At 513 bytes the preview contains 32 bytes and three dots. The exact preview format is revision-specific. | Observed |
 | `remove`, `erase` | `default` | At index 1, replacing with the last element yields [1,4,3], while shifting yields [1,3,4]. | Observed |
@@ -165,6 +167,7 @@ The runner adds `-1` and `-2` to the case names below. Both passes check that th
 | Operation | Runner case | Checked result and limit | Status |
 | --- | --- | --- | --- |
 | [checksum_manifest](examples/checksum_manifest.cc) — `fs::dir`, `fs::file`, MD5 and SHA-256 updates | `default`, `changed`, `missing` | Sort three relative paths, compare the binary file with one-shot digests, reread JSON and rescan without the manifest. A same-length edit or missing file returns 2. Remove the private tree in all cases. | Example |
+| [csv_to_json](examples/csv_to_json.cc) — JSON string output | `controls`, `zero` | Verify that byte 0x01 becomes `\u0001` in the saved file and parses back correctly. Reject NUL in CSV input with exit 2. | Example |
 | [csv_to_json](examples/csv_to_json.cc) — `split`, `trim`, `stoi`, `stob`, `json::array` | `default`, `semicolon`, `quoted`, `number`, `empty` | Preserve an empty last field, check typed output after reading it back and report the input line for bad data. The four-column dialect has no quoting or escaping. | Example |
 | CSV file output | `write-error`, `existing` | A missing output directory causes exit 1. An existing output path is rejected with exit 2. | Example |
 | [json_validate](examples/json_validate.cc) — `parse_from`, `has_member`, `get`, type checks | `default`, `converted`, `violations`, `syntax` | Accept one job or a nonempty array. Check three ordered diagnostics for a missing name, invalid range and wrong type. Report malformed JSON separately. | Example |
@@ -173,7 +176,7 @@ The runner adds `-1` and `-2` to the case names below. Both passes check that th
 
 ### Independent checks in coost-docs
 
-Compared with the [API inventory at 56c9973](https://github.com/aqpanaciy/coost-docs/blob/56c9973/coverage/api.csv) using the same library revision. These tests run separately from the example suite.
+Compared with the [API inventory at 56c9973](https://github.com/aqpanaciy/coost-docs/blob/56c9973/coverage/api.csv) using the previous coost revision `c64b156`. The JSON regression cases above use the updated pin. These tests run separately from the example suite.
 
 - [CLI tests](https://github.com/aqpanaciy/coost-docs/blob/56c9973/tests/system/application.cc) cover defaults, a configured path and an alias override. A [child process](https://github.com/aqpanaciy/coost-docs/blob/56c9973/tests/system/process.cc) checks invalid input. The example adds callback traces, help visibility and application validation.
 - [Random tests](https://github.com/aqpanaciy/coost-docs/blob/56c9973/tests/system/vectors.cc) compare seeded outputs with an independent calculation and fixed values. The example compares two live states per generator.

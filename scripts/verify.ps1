@@ -36,6 +36,28 @@ function Assert-PortFree([Net.IPEndPoint]$Endpoint, [bool]$Udp) {
     }
 }
 
+# coost can read its own output even when it contains illegal raw controls.
+# Check the JSON syntax, decoded bytes and the exact spelling of the escapes.
+function Assert-JsonString([string]$Text, [string]$Field, [string]$Expected, [string]$Encoded) {
+    $doc = [System.Text.Json.JsonDocument]::Parse($Text, [System.Text.Json.JsonDocumentOptions]::new())
+    try {
+        $job = $doc.RootElement
+        if ($job.ValueKind -eq 'Array') {
+            if ($job.GetArrayLength() -ne 1) { throw 'Expected one CSV row' }
+            $job = $job[0]
+        }
+        $value = $job.GetProperty($Field)
+        if (!$Expected.Equals($value.GetString(), [StringComparison]::Ordinal)) {
+            throw "Unexpected decoded value in $Field"
+        }
+        if (!$Encoded.Equals($value.GetRawText(), [StringComparison]::Ordinal)) {
+            throw "Unexpected JSON escapes in $Field"
+        }
+    } finally {
+        $doc.Dispose()
+    }
+}
+
 function Invoke-Example {
     param(
         [string]$Target, [string[]]$Expect, [string[]]$Arguments = @(),
@@ -108,6 +130,17 @@ function Invoke-Example {
                 if (!$saved.Contains($part)) { throw "Missing content in ${OutputFile}: $part" }
             }
         }
+        if ($Target -eq 'json_roundtrip' -and $Case -in 'controls', 'zero') {
+            $line = ($output.TrimStart() -split '\r?\n', 2)[0]
+            if ($Case -eq 'zero') {
+                Assert-JsonString $line name "A`0B" '"A\u0000B"'
+            } else {
+                Assert-JsonString $line name "A`u{1}B`u{1f}`n`t" '"A\u0001B\u001f\n\t"'
+            }
+        }
+        if ($Target -eq 'csv_to_json' -and $Case -eq 'controls') {
+            Assert-JsonString $saved note "A`u{1}B" '"A\u0001B"'
+        }
         if ($Target -eq 'metrics_service') {
             $log = Get-Content -LiteralPath "$work/build/metrics-$Case/metrics_service.log" -Raw
             if (!$log.Contains('Invalid limit, keeping 21') -or
@@ -174,6 +207,7 @@ function Invoke-Suite {
     Invoke-Example text_parsing 'Invalid record: bad boolean' -Case boolean -Arguments 'job[1,maybe,x]' -ExitCode 2
     Invoke-Example json_inspect @('compact and pretty verified', 'dbg(512) bytes=514',
         'dbg(513)="xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx..."', 'remove=[1,4,3] erase=[1,3,4]')
+    Invoke-Example json_inspect 'full match=true prefix match=false suffix differs=true' -Case embedded-zero -Arguments '--embedded-zero'
     Invoke-Example json_inspect 'Invalid JSON: incomplete object' -Case malformed -Arguments '--invalid' -ExitCode 2
     Invoke-Example fs_deep_dive @('partial=bXY', 'entries=drafts,saved.txt', 'saved.txt=abXYe!', 'cleanup=true')
     Invoke-Example fs_deep_dive @('Cannot open drafts/note.txt', 'cleanup=true') -Case missing -Arguments '--missing' -ExitCode 2
@@ -182,6 +216,16 @@ function Invoke-Suite {
     Invoke-Example json_roundtrip @('"enabled":true', 'JSON round-trip verified')
     if (!$listing) { Set-Content "$work/invalid.json" '{' }
     Invoke-Example json_roundtrip 'Invalid JSON:' -Case invalid -Arguments 'invalid.json' -ExitCode 2
+    if (!$listing) {
+        Set-Content "$work/controls.json" '{"name":"A\u0001B\u001f\n\t","retries":2}'
+        Set-Content "$work/control.csv" @('name,retries,enabled,note', "sample,1,true,A`u{1}B")
+        Set-Content "$work/zero.csv" @('name,retries,enabled,note', "sample,1,true,A`0B")
+    }
+    Invoke-Example json_roundtrip 'JSON round-trip verified' -Case zero -Arguments 'examples/data/job-controls.json'
+    Invoke-Example json_roundtrip 'JSON round-trip verified' -Case controls -Arguments 'controls.json'
+    Invoke-Example csv_to_json 'rows=1 roundtrip=true' -Case controls -Arguments @(
+        '--input=control.csv', '--output=control.json') -OutputFile control.json
+    Invoke-Example csv_to_json 'Unexpected zero byte' -Case zero -Arguments '--input=zero.csv' -ExitCode 2
     Invoke-Example checksum_manifest @('files=3 manifest_verified=true', 'cleanup=true')
     Invoke-Example checksum_manifest @('Changed: data/payload.bin', 'cleanup=true') -Case changed -Arguments '--scenario=changed' -ExitCode 2
     Invoke-Example checksum_manifest @('Missing: data/payload.bin', 'cleanup=true') -Case missing -Arguments '--scenario=missing' -ExitCode 2
