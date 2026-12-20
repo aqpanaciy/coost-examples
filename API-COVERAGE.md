@@ -2,6 +2,8 @@
 
 This index maps the 35 public headers under `include/co` at the [pinned coost revision](scripts/coost.rev) to runnable examples. Follow an example link for the commands and expected behavior. The [example catalog](README.md#examples) links to the C++ sources.
 
+See [selected operations](#selected-operations) for individual checks, limits and comparisons with independent tests.
+
 | Header | Scenario | Examples |
 | --- | --- | --- |
 | `align.h` | Round sizes and addresses up and down to an alignment boundary | [memory_and_containers](README.md#system-and-low-level-utilities) |
@@ -18,7 +20,7 @@ This index maps the 35 public headers under `include/co` at the [pinned coost re
 | `defer.h` | Clean up resources on scope exit | [files_and_paths](README.md#system-and-low-level-utilities) |
 | `dtoa.h` | Format floating-point values | [strings_and_numbers](README.md#strings-and-json) |
 | `error.h` | Retrieve an error code and print its message | [logging](README.md#logging-and-crash-diagnostics) |
-| `flag.h` | Parse typed flags, positional arguments, and a configuration file | [flags_config](README.md#cli-and-configuration) |
+| `flag.h` | Parse typed flags, inspect callbacks and help, and override a configuration file | [flags_config](README.md#cli-and-configuration) |
 | `fs.h` | Create, inspect, move, and remove temporary files and directories | [files_and_paths](README.md#system-and-low-level-utilities) |
 | `json.h` | Parse, construct, update, and serialize nested JSON | [json_roundtrip](README.md#strings-and-json) |
 | `log.h` | Configure log levels and output, then capture a crash report | [logging and crash_report](README.md#logging-and-crash-diagnostics) |
@@ -28,11 +30,11 @@ This index maps the 35 public headers under `include/co` at the [pinned coost re
 | `os.h` | Inspect process information, executable paths, and environment variables | [system_info](README.md#system-and-low-level-utilities) |
 | `path.h` | Join, normalize, and inspect paths | [files_and_paths](README.md#system-and-low-level-utilities) |
 | `print.h` | Print with `co::println`, including from two threads | [hello_coost](README.md#build-and-run), [flags_config](README.md#cli-and-configuration) |
-| `rand.h` | Generate bounded values, random characters, and strings from a chosen alphabet | [random_values](README.md#system-and-low-level-utilities) |
+| `rand.h` | Generate bounded values and strings, and replay seeded sequences | [random_values](README.md#system-and-low-level-utilities) |
 | `rpc.h` | Register a service and exchange JSON requests and responses | [rpc_manual, rpc_generated](README.md#rpc-and-generated-data-types) |
 | `sha256.h` | Compare a SHA-256 digest against a known test vector | [encoding_and_hashes](README.md#system-and-low-level-utilities) |
 | `sock.h` | Exchange loopback messages over low-level TCP and UDP sockets | [socket_tcp, udp_echo](README.md#loopback-sockets) |
-| `stl.h` | Store and retrieve values in containers backed by the coost allocator | [memory_and_containers](README.md#system-and-low-level-utilities) |
+| `stl.h` | Count list items with a hash map and look up frequencies in sorted key order | [memory_and_containers](README.md#system-and-low-level-utilities) |
 | `string.h` | Modify strings, search substrings, and convert numbers | [strings_and_numbers](README.md#strings-and-json) |
 | `tasked.h` | Run one-shot and recurring tasks and stop their scheduler | [timers_and_jobs](README.md#threads-and-scheduled-jobs) |
 | `tcp.h` | Run a coroutine-based TCP client and echo server | [tcp_echo](README.md#loopback-sockets) |
@@ -43,3 +45,46 @@ This index maps the 35 public headers under `include/co` at the [pinned coost re
 The [rpc_generated and json_struct examples](README.md#rpc-and-generated-data-types) use `gen` to turn a coost `.proto` file into a service interface and a JSON data type.
 
 The [JSON service](README.md#json-service) combines `flag.h`, `co.h`, `json.h`, `log.h` and `rpc.h` in one loopback exchange.
+
+## Selected operations
+
+The header index records where each header is used. The tables below describe a subset of operations checked by [verify.ps1](scripts/verify.ps1). Use the target and case names to find the corresponding records in `summary.json`.
+
+- **Contract** checks behavior documented by the public API or the standard container type.
+- **Observed** checks behavior of [coost c64b156](https://github.com/aqpanaciy/coost/tree/c64b156). Recheck it when changing the pin.
+- **Example** checks a rule chosen by this application.
+
+### [flags_config](examples/flags_config.cc)
+
+| Operation | Runner case | Checked result and limit | Status |
+| --- | --- | --- | --- |
+| `flag::run_before_parse`, `flag::run_after_parse` | `lifecycle-cli` | Callbacks see 3 before parsing and 12 afterwards. The trace checks their order on a successful parse. | Contract |
+| `flag::set_config_path`, `flag::parse` | `lifecycle-default` | With only the subcommand name in the parser's argument list, the count stays 3 despite the configured path. | Observed |
+| File and CLI precedence | `lifecycle-config`, `lifecycle-cli` | With a positional argument the file sets 8. The alias `-n=12` overrides the count while retaining the file's label. | Observed |
+| `flag::hide`, `flag::unhide` | `help-hidden`, `help-restored` | Only ordinary help lists `workers`. Both help screens list `count`. Visibility alone does not validate values. | Contract |
+| `flag::set_program_version` | `version` | Standalone `--version` prints `flags_config 1.0`. | Observed |
+| Invalid numeric input | `lifecycle-invalid` | Parser emits a diagnostic and exits with 0 before the after callback. | Observed |
+| Positive count rule | `lifecycle-zero` | Zero parses successfully, then the subcommand rejects it with exit code 2. | Example |
+
+### [random_values](examples/random_values.cc)
+
+| Operation | Runner case | Checked result and limit | Status |
+| --- | --- | --- | --- |
+| `co::rand()`, `co::rand(seed)` | `default`, `seeded` | Values lie strictly between 0 and 2,147,483,647. Start the seeded overload inside the same interval. | Contract |
+| `co::rand(seed)`, `co::rand64(seed)` | `seeded` | Each pair of independent states advances identically for 1,000 calls. The 64-bit sample starting at 0 exercises both high-bit values. This checks replay within one build, without promising a fixed sequence across versions. | Observed |
+
+### [memory_and_containers](examples/memory_and_containers.cc)
+
+| Operation | Runner case | Checked result and limit | Status |
+| --- | --- | --- | --- |
+| `co::list`, `co::set`, `co::hash_map` | `stl` | Four list entries yield three sorted keys with counts 1, 1, 2. Hash iteration order is irrelevant. | Contract |
+| `std::vector` with `co::stl_allocator` | `stl` | Three elements are constructed after reserving capacity. One is destroyed by `pop_back` and two at scope exit. | Contract |
+| `co::make_unique`, `co::make_shared` | `default` | The shared object survives the first release. Three objects are destroyed across manual, unique and shared ownership. No custom deleter is assumed. | Example |
+
+### Independent checks in coost-docs
+
+Compared with the [API inventory at 56c9973](https://github.com/aqpanaciy/coost-docs/blob/56c9973/coverage/api.csv) using the same library revision. These tests run separately from the example suite.
+
+- [CLI tests](https://github.com/aqpanaciy/coost-docs/blob/56c9973/tests/system/application.cc) cover defaults, a configured path and an alias override. A [child process](https://github.com/aqpanaciy/coost-docs/blob/56c9973/tests/system/process.cc) checks invalid input. The example adds callback traces, help visibility and application validation.
+- [Random tests](https://github.com/aqpanaciy/coost-docs/blob/56c9973/tests/system/vectors.cc) compare seeded outputs with an independent calculation and fixed values. The example compares two live states per generator.
+- [Container tests](https://github.com/aqpanaciy/coost-docs/blob/56c9973/tests/containers/containers.cc) compare deque and map operations with standard containers. [Ownership tests](https://github.com/aqpanaciy/coost-docs/blob/56c9973/tests/memory/memory.cc) check destruction on release. The `stl` case adds sorted lookups and vector element lifetimes.

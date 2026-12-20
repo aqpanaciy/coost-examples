@@ -124,6 +124,19 @@ function Invoke-Suite {
         'examples/data/flags.conf', '-n=12', '--workers', 'input.txt')
     # This coost revision reports malformed flag values but exits successfully.
     Invoke-Example flags_config 'invalid value: invalid' -Case invalid -Arguments '--count=invalid' -Reject 'label='
+    Invoke-Example flags_config -Case lifecycle-default -Arguments 'lifecycle' -Expect @(
+        'before=3 after=3', 'label=default count=3 workers=false')
+    Invoke-Example flags_config -Case lifecycle-config -Arguments @('lifecycle', 'input.txt') -Expect @(
+        'before=3 after=8', 'label=from-config count=8 workers=false', 'arg[0]=input.txt')
+    Invoke-Example flags_config -Case lifecycle-cli -Arguments @('lifecycle', '-n=12') -Expect @(
+        'before=3 after=12', 'label=from-config count=12 workers=false')
+    Invoke-Example flags_config '-count,n' -Case help-hidden -Arguments @('lifecycle', '--help') -Reject '-workers'
+    Invoke-Example flags_config @('-count,n', '-workers') -Case help-restored -Arguments '--help'
+    Invoke-Example flags_config 'flags_config 1.0' -Case version -Arguments '--version'
+    Invoke-Example flags_config 'invalid value: invalid' -Case lifecycle-invalid -Reject 'after=' -Arguments @(
+        'lifecycle', '--count=invalid')
+    Invoke-Example flags_config -Case lifecycle-zero -Arguments @('lifecycle', '--count=0') -ExitCode 2 -Reject 'label=' -Expect @(
+        'before=3 after=0', 'count must be positive')
     Invoke-Example strings_and_numbers @('self-append: abcbc / abcbc', 'binary size=5', 'invalid input detected')
     Invoke-Example json_roundtrip @('"enabled":true', 'JSON round-trip verified')
     Set-Content "$work/invalid.json" '{'
@@ -148,8 +161,10 @@ function Invoke-Suite {
     Invoke-Example files_and_paths 'cleanup=true' -Case symlink -Arguments '--symlink'
     Invoke-Example system_info @('Windows 64-bit', 'environment restored, SIGTERM handled', 'coost-local-command')
     Invoke-Example memory_and_containers @('3 objects destroyed', 'static object destroyed')
+    Invoke-Example memory_and_containers 'list=4 keys=3 counts=1,1,2 destroyed=3' -Case stl -Arguments '--stl'
     Invoke-Example encoding_and_hashes @('Base64=AP8QQQ==', 'hash vectors and network bytes verified')
     Invoke-Example random_values @('1000 rolls in [1,6]', 'hex=')
+    Invoke-Example random_values 'rand and rand64 replayed 1000 steps, state advanced' -Case seeded -Arguments '--seeded'
     Invoke-Example unitest_example @('begin test: paths', 'begin test: strings', 'All tests passed!')
     Invoke-Example unitest_example @('wrong_extension', 'failed: .json vs .txt', '1 case from 1 test failed') -Case failure -Arguments @('--paths', '--demo_failure') -ExitCode 1
     Invoke-Example benchmark_example @('|  append', 'reserve_then_append')

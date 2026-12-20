@@ -4,7 +4,43 @@
 
 #include <string_view>
 
-int main() {
+static int replay_sequences() {
+    // Each generator updates the caller's state. Keep two independent copies.
+    uint32 a = 1, b = 1;
+    uint64 x = 0, y = 0;
+    bool high_bit[2] = {};
+    for (int i = 0; i < 1000; ++i) {
+        const uint32 previous32 = a;
+        const uint64 previous64 = x;
+        const uint32 value = co::rand(a);
+        const uint64 wide = co::rand64(x);
+        if (value != co::rand(b) || a != b || a == previous32 ||
+            value == 0 || value >= co::max_int32 || a == 0 || a >= co::max_int32) {
+            co::println("rand mismatch at step ", i);
+            return 1;
+        }
+        // The small positive range of rand does not apply to rand64.
+        if (wide != co::rand64(y) || x != y || x == previous64) {
+            co::println("rand64 mismatch at step ", i);
+            return 1;
+        }
+        high_bit[wide >> 63] = true;
+    }
+    // Both halves of the uint64 range occur in this fixed sample.
+    if (!high_bit[0] || !high_bit[1]) {
+        co::println("rand64 did not exercise both high-bit values");
+        return 1;
+    }
+    co::println("rand and rand64 replayed 1000 steps, state advanced");
+    return 0;
+}
+
+int main(int argc, char** argv) {
+    if (argc == 2 && std::string_view(argv[1]) == "--seeded") return replay_sequences();
+    if (argc != 1) {
+        co::println("Usage: random_values [--seeded]");
+        return 2;
+    }
     for (int i = 0; i < 1000; ++i) {
         const uint32 value = co::rand();
         if (value == 0 || value >= co::max_int32) return 1;

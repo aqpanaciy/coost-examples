@@ -61,7 +61,7 @@ pwsh -NoProfile -File scripts/verify.ps1 -Toolchain mingw
 pwsh -NoProfile -File scripts/verify.ps1 -Toolchain msvc
 ```
 
-Each invocation checks the coost revision and working tree, configures an isolated xmake build under `build/verify/<toolchain>/` and runs 43 scenarios across 25 targets. The runner compares output and exit codes, including the invalid flag, intentional unit test failure and both crash reports. Each process has a 30-second limit. Each crash launcher gets 40 seconds to check its child and report. Network scenarios run twice, with a check that each port can be bound before and after each run.
+Each invocation checks the coost revision and working tree, configures an isolated xmake build under `build/verify/<toolchain>/` and runs 53 scenarios across 25 targets. The runner compares output and exit codes, including the invalid flag, intentional unit test failure and both crash reports. Each process has a 30-second limit. Each crash launcher gets 40 seconds to check its child and report. Network scenarios run twice, with a check that each port can be bound before and after each run.
 
 The script prints the run directory under `build/verify/<toolchain>/reports/`. Inspect `summary.json` for the compiler, revision, scenario results and failure reasons. The same directory contains build logs, console output and crash reports. A Windows error of 1314 or 50 can skip the optional symbolic link check. Any unexpected failure returns a nonzero exit code.
 
@@ -78,7 +78,7 @@ Select a target name to open its source. The sections below the table show how t
 | Target | Demonstrates | Expected result |
 | --- | --- | --- |
 | [`hello_coost`](examples/hello_coost.cc) | Including `co/all.h`, linking `libco`, and calling `co::println` | Prints `Hello, coost!` and exits with status zero |
-| [`flags_config`](examples/flags_config.cc) | Typed flags, aliases, positional arguments, config files, and output from two threads | Shows the effective settings and each positional argument |
+| [`flags_config`](examples/flags_config.cc) | Typed flags, aliases, parse callbacks, config files and worker threads | Shows effective settings, arguments and the order of configuration overrides |
 | [`strings_and_numbers`](examples/strings_and_numbers.cc) | Search, replacement, splitting, self-append, binary strings, and numeric conversion | Prints the search results, converted values, and detected parse error |
 | [`json_roundtrip`](examples/json_roundtrip.cc) | Reading, validating, editing, and serializing JSON | Prints the updated object and verifies its fields after parsing it again |
 | [`logging`](examples/logging.cc) | Log levels, file and console output, and reporting an OS error | Writes `logging.log` and reports the system error if the requested file cannot be opened |
@@ -96,9 +96,9 @@ Select a target name to open its source. The sections below the table show how t
 | [`json_struct`](examples/json_struct.cc) | Generated JSON conversions | Preserves the name and number through a C++ structure |
 | [`files_and_paths`](examples/files_and_paths.cc) | Temporary files, paths and deferred cleanup | Verifies a binary read and removes the temporary directory |
 | [`system_info`](examples/system_info.cc) | Process details, environment, signals and shell commands | Restores an environment variable, handles SIGTERM and prints a marker |
-| [`memory_and_containers`](examples/memory_and_containers.cc) | Allocation, ownership and intrusive lists | Checks alignment, preserved bytes and object lifetimes |
+| [`memory_and_containers`](examples/memory_and_containers.cc) | Allocation, ownership, intrusive lists and STL containers | Checks alignment, preserved bytes, frequency counts and object lifetimes |
 | [`encoding_and_hashes`](examples/encoding_and_hashes.cc) | Base64, hashes and network byte order | Checks known values and malformed padding |
-| [`random_values`](examples/random_values.cc) | Bounded numbers and character generation | Checks 1,000 rolls and two character sets |
+| [`random_values`](examples/random_values.cc) | Bounded numbers, character generation and explicit seeds | Checks 1,000 rolls and two character sets or replays two seeded sequences |
 | [`unitest_example`](examples/unitest_example.cc) | Test groups, named cases and expectations | Passes by default and returns 1 for the intentional failure |
 | [`benchmark_example`](examples/benchmark_example.cc) | Appending with and without reserving space | Reports two rows of timing results |
 | [`json_service`](examples/json_service.cc) | Configuration, CLI flags, JSON, logging, coroutines and RPC | Checks a greeting and a validation error, then stops |
@@ -118,6 +118,22 @@ xmake run flags_config --count=invalid
 ```
 
 The default count is `3`. The sample config sets it to `8`, and `-n=12` overrides it while retaining `label=from-config`. coost also returns the config filename in the positional argument list. The worker lines can appear in either order. The generator writes `flags_config.conf` next to the executable when launched by xmake. On this coost revision, an invalid flag value prints a diagnostic and exits with status zero before the application prints its settings.
+
+#### Follow the parse callbacks
+
+Use `lifecycle` as the first argument to run the callback example. The before callback records the default count and sets the path to [flags.conf](examples/data/flags.conf). The after callback prints both counts. On the pinned revision, the parser skips the file if the subcommand has no arguments. The positional argument `input.txt` triggers parsing without opening that file.
+
+| Command | Expected result |
+| --- | --- |
+| `xmake run flags_config lifecycle` | `before=3 after=3` |
+| `xmake run flags_config lifecycle input.txt` | `before=3 after=8` from the configuration file |
+| `xmake run flags_config lifecycle -n=12` | `before=3 after=12` with `label=from-config` |
+| `xmake run flags_config lifecycle --help` | Shows `count` and hides `workers`. Ordinary `--help` restores `workers`. |
+| `xmake run flags_config --version` | `flags_config 1.0`, also available with `-v` |
+| `xmake run flags_config lifecycle --count=invalid` | Parser prints `invalid value: invalid` and exits with 0 before the after callback. |
+| `xmake run flags_config lifecycle --count=0` | Parsing succeeds with `before=3 after=0`. The application prints `count must be positive` and exits with 2. |
+
+These are executable exit codes. To inspect one directly in the default MinGW-w64 build, run `.\build\mingw\x86_64\release\flags_config.exe lifecycle --count=0` and check `$LASTEXITCODE`.
 
 ### Strings and JSON
 
@@ -225,17 +241,21 @@ xmake build system_info
 xmake run system_info
 xmake build memory_and_containers
 xmake run memory_and_containers
+xmake run memory_and_containers --stl
 xmake build encoding_and_hashes
 xmake run encoding_and_hashes
 xmake build random_values
 xmake run random_values
+xmake run random_values --seeded
 ```
 
 - `files_and_paths` normalizes a path, writes three bytes including a zero, renames the file and prints its size and modification time. Look for `cleanup=true` after the deferred cleanup. The optional `--symlink` mode reads through a symbolic link. On Windows, missing privileges (1314) or unsupported links (50) produce an explicit `SKIP` and a successful exit. Only `symlink read verified` confirms the link worked.
 - `system_info` prints local time, process details and paths. It changes `COOST_EXAMPLE_STAGE` within the example process, restores its value, handles a self-raised SIGTERM and restores the previous handler. Look for `coost-local-command` from the fixed shell command. On Windows, `os::system` does not report the command's exit code.
 - `memory_and_containers` grows a 64-byte-aligned allocation from 128 to 512 bytes and verifies the original bytes. It counts three destructors across manual, unique and shared ownership, checks a deque and map, and removes caller-owned nodes from a list. The final line, `static object destroyed`, appears during process teardown.
+- `memory_and_containers --stl` counts the list values 3, 1, 3, 2 in a hash map. A sorted set determines the lookup order. A vector using `co::stl_allocator` destroys one element on removal and two on scope exit. Expect `list=4 keys=3 counts=1,1,2 destroyed=3`.
 - `encoding_and_hashes` round-trips four bytes as `AP8QQQ==`. In the tested revision, decoding either `AA=A` or empty input returns an empty string. The example checks MD5, SHA-256 and the word-size-specific MurmurHash of `abc`, then verifies the network bytes of `0x12345678`.
 - `random_values` maps the range of `co::rand()` to die rolls from 1 to 6. It verifies all 17 characters written by `randchars` and a 32-character lowercase hexadecimal string generated with `randstr("0-9a-f", 32)`. The printed samples vary.
+- `random_values --seeded` starts two independent 32-bit states at 1 and two 64-bit states at 0. Each pair must produce matching values and matching updated states for 1,000 steps. Expect `rand and rand64 replayed 1000 steps, state advanced`. See [operation coverage](API-COVERAGE.md#selected-operations) for the different ranges.
 
 ### Unit tests
 
