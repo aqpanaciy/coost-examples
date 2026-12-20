@@ -16,7 +16,7 @@ This repository contains runnable examples that demonstrate coost APIs. Keep eac
 - Keep the full coost commit ID in `scripts/coost.rev`. Use that file for local and CI checkouts and run `scripts/check-coost.ps1` before verification. When updating the pin, review the dependency license link and API coverage. Keep personal paths and toolchain installation directories out of versioned build files.
 - For each example, document the xmake target, how to build and run it, any required arguments, and the expected output or behavior.
 - Build and run the affected examples with MinGW-w64 before reporting changes as verified. For a client/server example, verify the full exchange and document how to stop both programs.
-- Register each new target in `scripts/verify.ps1` with its expected output and exit status. Run the MinGW-w64 and MSVC suites sequentially when changing shared build or verification code. Keep generated files and reports under the corresponding toolchain directory.
+- Register each new target in `scripts/verify.ps1` with its expected output and exit status. Run the MinGW-w64 and MSVC suites sequentially when changing shared build or verification code. Keep generated files under the corresponding toolchain directory and reports separate by group. Run both groups when changing shared tooling. Keep the catalog check, header index and documented counts consistent.
 
 ## Language and documentation
 

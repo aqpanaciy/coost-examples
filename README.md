@@ -61,22 +61,30 @@ pwsh -NoProfile -File scripts/verify.ps1 -Toolchain mingw
 pwsh -NoProfile -File scripts/verify.ps1 -Toolchain msvc
 ```
 
-Each invocation checks the coost revision and working tree, configures an isolated xmake build under `build/verify/<toolchain>/` and runs the regular group of 116 scenarios across all 47 targets. Explicitly passing `-Group regular` has the same effect. The runner compares output and exit codes, including the invalid flag, intentional unit test failure and both crash reports. Each process has a 30-second limit. Each crash launcher gets 40 seconds to check its child and report. Network scenarios run twice, with a check that each port can be bound before and after each run.
+To check the catalog without compiling or running examples, use the following command.
 
-Run the long group separately to build only [coroutines_scale](#coroutine-load) and its dependencies and check 20,000 coroutines. The default GitHub Actions jobs run the regular group.
+```powershell
+pwsh -NoProfile -File scripts/verify.ps1 -Toolchain mingw -CatalogOnly
+```
+
+[The catalog check](scripts/check-catalog.ps1) runs after xmake configuration for both groups. It compares xmake targets with source names, the README table, [header index](API-COVERAGE.md) and registered scenarios. It checks local links, heading anchors and documented counts. The full run also compares the reported scenario IDs against the selected group.
+
+Each full invocation checks the coost revision and working tree, configures an isolated xmake build under `build/verify/<toolchain>/` and runs the regular group of 116 scenarios across all 47 targets. Explicitly passing `-Group regular` has the same effect. The runner compares output and exit codes, including the invalid flag, intentional unit test failure and both crash reports. Each process has a 30-second limit. Each crash launcher gets 40 seconds to check its child and report. Network scenarios run twice, with a check that each port can be bound before and after each run.
+
+Long scenarios: 1. Run this group separately to build only [coroutines_scale](#coroutine-load) and its dependencies and check 20,000 coroutines. The default GitHub Actions jobs run the regular group.
 
 ```powershell
 pwsh -NoProfile -File scripts/verify.ps1 -Toolchain mingw -Group long
 pwsh -NoProfile -File scripts/verify.ps1 -Toolchain msvc -Group long
 ```
 
-The script prints the run directory under `build/verify/<toolchain>/reports/`. Inspect `summary.json` for the compiler, revision, group, target count, scenario results and failure reasons. The `selected` count includes `pass`, `skip` and `fail`. A group with no scenarios fails verification. The same directory contains build logs, console output and crash reports. A Windows error of 1314 or 50 can skip the optional symbolic link check. Any unexpected failure returns a nonzero exit code.
+The script prints the run directory under `build/verify/<toolchain>/reports/<group>/<run-id>/`. Inspect `summary.json` for the compiler, revision, group, target count, scenario results and failure reasons. The `selected` count includes `pass`, `skip` and `fail`. A group with no scenarios fails verification. The same directory contains build logs, console output and crash reports. Only `files_and_paths-symlink` may skip, for Windows error 1314 (missing privilege) or 50 (unsupported operation). Any unexpected failure returns a nonzero exit code.
 
 ### GitHub Actions
 
-The [Verify examples workflow](.github/workflows/verify.yml) runs on pushes, pull requests and manual dispatches. Each compiler gets a separate Windows Server 2025 runner and a 30-minute timeout. Both jobs check out the revision from `scripts/coost.rev` and run the same verification script with xmake 3.1.2. The MinGW-w64 job uses w64devkit 2.11.0. The MSVC job uses the compiler installed on the runner.
+The [Verify examples workflow](.github/workflows/verify.yml) runs the regular group on pushes and pull requests. In **Actions → Verify examples → Run workflow**, select `regular` (default) or `long` to run that group on both compilers. Each compiler gets a separate Windows Server 2025 runner and a 30-minute timeout. Both jobs check out the revision from `scripts/coost.rev` and run the same verification script with xmake 3.1.2. The MinGW-w64 job uses w64devkit 2.11.0. The MSVC job uses the compiler installed on the runner.
 
-Open the workflow run in **Actions** and look under **Artifacts** for `coost-examples-mingw` and `coost-examples-msvc`. Each job uploads available reports even when verification fails. If setup fails before any reports exist, check the job log.
+Open the workflow run in **Actions** and look under **Artifacts** for `coost-examples-mingw-<group>` and `coost-examples-msvc-<group>`. Each job uploads available reports even when verification fails. Check `failure.json` for the error and any completed cases if the script stops early. A failed build can leave logs without a complete `summary.json`. If setup fails before any reports exist, check the job log.
 
 ## Examples
 

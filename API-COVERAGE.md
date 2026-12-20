@@ -2,6 +2,8 @@
 
 This index maps the 35 public headers under `include/co` at the [pinned coost revision](scripts/coost.rev) to runnable examples. Follow an example link for the commands and expected behavior. The [example catalog](README.md#examples) links to the C++ sources.
 
+The index covers top-level `include/co/*.h` files at the revision in `scripts/coost.rev`. A row identifies a runnable example for that header. It does not imply coverage of every declaration, overload or platform branch. Verification targets Windows x64 Release with MinGW-w64 and MSVC. Results may differ on other revisions or platforms.
+
 See [selected operations](#selected-operations) for individual checks, limits and comparisons with independent tests.
 
 | Header | Scenario | Examples |
@@ -22,7 +24,7 @@ See [selected operations](#selected-operations) for individual checks, limits an
 | `error.h` | Retrieve an error code and print its message | [logging](README.md#logging-and-crash-diagnostics) |
 | `flag.h` | Parse typed flags, inspect callbacks and help, and override a configuration file | [flags_config](README.md#cli-and-configuration), [cli_skeleton](README.md#start-a-command-line-utility) |
 | `fs.h` | Create, inspect, move, and remove temporary files and directories | [files_and_paths](README.md#system-and-low-level-utilities), [fs_deep_dive](README.md#system-and-low-level-utilities), [config_reload](README.md#cli-and-configuration), [checksum_manifest](README.md#generate-and-check-a-manifest), [csv_to_json, json_validate](README.md#convert-and-validate-jobs), [cli_skeleton](README.md#start-a-command-line-utility) |
-| `json.h` | Parse, construct, update, and serialize nested JSON | [json_roundtrip](README.md#strings-and-json), [json_inspect](README.md#strings-and-json), [config_reload](README.md#cli-and-configuration), [checksum_manifest](README.md#generate-and-check-a-manifest), [csv_to_json, json_validate](README.md#convert-and-validate-jobs) |
+| `json.h` | Parse, construct, update, and serialize nested JSON | [json_roundtrip](README.md#strings-and-json), [json_service](README.md#json-service), [json_struct](README.md#rpc-and-generated-data-types), [json_inspect](README.md#strings-and-json), [config_reload](README.md#cli-and-configuration), [checksum_manifest](README.md#generate-and-check-a-manifest), [csv_to_json, json_validate](README.md#convert-and-validate-jobs) |
 | `log.h` | Configure log levels and output, then capture a crash report | [logging and crash_report](README.md#logging-and-crash-diagnostics), [log_sink](README.md#logging-and-crash-diagnostics), [cli_skeleton](README.md#start-a-command-line-utility) |
 | `md5.h` | Compare an MD5 digest against a known test vector | [encoding_and_hashes](README.md#system-and-low-level-utilities), [hash_streaming](README.md#system-and-low-level-utilities), [checksum_manifest](README.md#generate-and-check-a-manifest) |
 | `mem.h` | Allocate aligned memory and manage object lifetime with coost pointers | [memory_and_containers](README.md#system-and-low-level-utilities) |
@@ -48,7 +50,7 @@ The [JSON service](README.md#json-service) combines `flag.h`, `co.h`, `json.h`, 
 
 ## Selected operations
 
-The header index records where each header is used. The tables below describe a subset of operations checked by [verify.ps1](scripts/verify.ps1). Use the target and case names to find the corresponding records in `summary.json`.
+The [catalog check](scripts/check-catalog.ps1) checks header names and example links. It does not infer operation coverage from includes. The tables below describe a subset of operations checked by [verify.ps1](scripts/verify.ps1). Use the target and case names to find the corresponding records in `summary.json`.
 
 - **Contract** checks behavior documented by the public API or the standard container type.
 - **Observed** checks behavior of [coost c64b156](https://github.com/aqpanaciy/coost/tree/c64b156). Recheck it when changing the pin.

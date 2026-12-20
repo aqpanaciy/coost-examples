@@ -1,13 +1,25 @@
 # SPDX-License-Identifier: MIT
 name: Verify examples
-on: [push, pull_request, workflow_dispatch]
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      group:
+        description: Scenario group for both compilers
+        type: choice
+        required: true
+        default: regular
+        options: [regular, long]
 
 permissions:
   contents: read
 
 jobs:
   verify:
-    name: Windows x64 / ${{ matrix.toolchain }}
+    name: Windows x64 / ${{ matrix.toolchain }} / ${{ inputs.group || 'regular' }}
+    env:
+      VERIFY_GROUP: ${{ inputs.group || 'regular' }}
     runs-on: windows-2025
     timeout-minutes: 30
     strategy:
@@ -59,12 +71,12 @@ jobs:
           "$env:RUNNER_TEMP/w64devkit/bin" >> $env:GITHUB_PATH
 
       - name: Build and verify examples
-        run: ./scripts/verify.ps1 -Toolchain ${{ matrix.toolchain }}
+        run: ./scripts/verify.ps1 -Toolchain ${{ matrix.toolchain }} -Group $env:VERIFY_GROUP
 
       - name: Upload verification reports
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: coost-examples-${{ matrix.toolchain }}
-          path: coost-examples/build/verify/${{ matrix.toolchain }}/reports/
+          name: coost-examples-${{ matrix.toolchain }}-${{ env.VERIFY_GROUP }}
+          path: coost-examples/build/verify/${{ matrix.toolchain }}/reports/${{ env.VERIFY_GROUP }}/
           if-no-files-found: warn

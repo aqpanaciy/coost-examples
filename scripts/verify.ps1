@@ -2,7 +2,8 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)][ValidateSet('mingw', 'msvc')][string]$Toolchain,
-    [ValidateSet('regular', 'long')][string]$Group = 'regular'
+    [ValidateSet('regular', 'long')][string]$Group = 'regular',
+    [switch]$CatalogOnly
 )
 
 $ErrorActionPreference = 'Stop'
@@ -11,7 +12,7 @@ $Toolchain = $Toolchain.ToLowerInvariant()
 $Group = $Group.ToLowerInvariant()
 $root = (Resolve-Path "$PSScriptRoot/..").Path
 $build = Join-Path $root "build/verify/$Toolchain"
-$reports = Join-Path $build ('reports/' + [guid]::NewGuid().ToString('N'))
+$reports = Join-Path $build ("reports/$Group/" + [guid]::NewGuid().ToString('N'))
 $results = [Collections.Generic.List[object]]::new()
 
 function Invoke-BuildStep($Name, [string[]]$Arguments) {
@@ -51,6 +52,10 @@ function Invoke-Example {
         exitCode = $null
         status = 'fail'
         reason = ''
+    }
+    if ($listing) {
+        $registrations.Add($record)
+        return
     }
     $process = [Diagnostics.Process]::new()
     $watch = [Diagnostics.Stopwatch]::StartNew()
@@ -175,7 +180,7 @@ function Invoke-Suite {
 
     Invoke-Example strings_and_numbers @('self-append: abcbc / abcbc', 'binary size=5', 'invalid input detected')
     Invoke-Example json_roundtrip @('"enabled":true', 'JSON round-trip verified')
-    Set-Content "$work/invalid.json" '{'
+    if (!$listing) { Set-Content "$work/invalid.json" '{' }
     Invoke-Example json_roundtrip 'Invalid JSON:' -Case invalid -Arguments 'invalid.json' -ExitCode 2
     Invoke-Example checksum_manifest @('files=3 manifest_verified=true', 'cleanup=true')
     Invoke-Example checksum_manifest @('Changed: data/payload.bin', 'cleanup=true') -Case changed -Arguments '--scenario=changed' -ExitCode 2
@@ -188,9 +193,9 @@ function Invoke-Suite {
     Invoke-Example csv_to_json 'rows=1 roundtrip=true' -Case semicolon -Arguments @(
         '--input=examples/data/jobs-semicolon.csv', '--separator=;', '--output=other.json') -OutputFile other.json -FileExpect '"enabled":false,"note":"one,two"'
     Invoke-Example csv_to_json 'Line 3: quoted fields are unsupported' -Case quoted -ExitCode 2 -Arguments '--input=examples/data/quoted.csv'
-    Set-Content "$work/bad.csv" @('name,retries,enabled,note', 'sample,abc,true,')
+    if (!$listing) { Set-Content "$work/bad.csv" @('name,retries,enabled,note', 'sample,abc,true,') }
     Invoke-Example csv_to_json 'Line 2: expected retries 0..10' -Case number -ExitCode 2 -Arguments '--input=bad.csv'
-    Set-Content "$work/bad.csv" @('name,retries,enabled,note', 'sample,3,,')
+    if (!$listing) { Set-Content "$work/bad.csv" @('name,retries,enabled,note', 'sample,3,,') }
     Invoke-Example csv_to_json 'Line 2: invalid enabled flag' -Case empty -ExitCode 2 -Arguments '--input=bad.csv'
     Invoke-Example csv_to_json 'Cannot write file:' -Case write-error -ExitCode 1 -Arguments '--output=no-directory/jobs.json'
     Invoke-Example csv_to_json 'Output already exists:' -Case existing -ExitCode 2 -Arguments '--output=jobs.json'
@@ -302,12 +307,10 @@ function Invoke-Suite {
 $previousConfig = $env:XMAKE_CONFIGDIR
 Push-Location $root
 try {
+    New-Item -ItemType Directory -Path $reports -Force | Out-Null
+    Write-Host "Reports: $reports"
     & "$PSScriptRoot/check-coost.ps1"
     $env:XMAKE_CONFIGDIR = $build
-    $work = "$reports/work"
-    New-Item -ItemType Directory -Path "$work/examples" -Force | Out-Null
-    Copy-Item examples/data "$work/examples" -Recurse
-    Write-Host "Reports: $reports"
     $options = @('f', '-m', 'release', '-o', "build/verify/$Toolchain")
     if ($Toolchain -eq 'mingw') {
         $gcc = (Get-Command g++ -CommandType Application | Select-Object -First 1).Source
@@ -326,15 +329,32 @@ try {
         $compiler = "MSVC $((Get-Item -LiteralPath $cl).VersionInfo.FileVersion)"
     }
     Write-Host "$compiler Windows x64 Release"
+    # Expand the same loops and arguments used during execution.
+    $listing = $true
+    $registrations = [Collections.Generic.List[object]]::new()
+    Invoke-Suite
+    $regularCases = $registrations.ToArray()
+    $registrations.Clear()
+    Invoke-LongSuite
+    $longCases = $registrations.ToArray()
+    $listing = $false
+    & "$PSScriptRoot/check-catalog.ps1" -Regular $regularCases -Long $longCases
+    if ($CatalogOnly) { return }
+    $work = "$reports/work"
+    New-Item -ItemType Directory -Path "$work/examples" -Force | Out-Null
+    Copy-Item examples/data "$work/examples" -Recurse
+
     if ($Group -eq 'long') {
-        Invoke-BuildStep build @('build', '-j', '6', 'coroutines_scale')
+        $planned = $longCases
+        $loadTargets = @($planned.target | Sort-Object -Unique)
+        Invoke-BuildStep build (@('build', '-j', '6') + $loadTargets)
         Invoke-LongSuite
     } else {
+        $planned = $regularCases
         Invoke-BuildStep build @('build', '-j', '6')
         if (!(Test-Path "$build/generated/messages.h")) { throw 'Missing generated header' }
         Invoke-Suite
     }
-    $targets = @(Get-ChildItem examples/*.cc -File | Select-Object -ExpandProperty BaseName)
     $covered = @($results | Select-Object -ExpandProperty target | Sort-Object -Unique)
     $summary = [ordered]@{
         toolchain = $Toolchain
@@ -352,9 +372,22 @@ try {
     }
     $summary | ConvertTo-Json -Depth 5 | Set-Content "$reports/summary.json"
     Write-Host "Group $Group, targets $($summary.targets), selected $($summary.selected), passed $($summary.pass), skipped $($summary.skip), failed $($summary.fail)"
-    if (!$summary.selected) { throw "No scenarios selected for group '$Group'. See $reports/summary.json" }
-    if ($Group -eq 'regular' -and (Compare-Object $targets $covered)) { throw 'Verification targets differ from examples/*.cc' }
+    $expected = @($planned | ForEach-Object { "$($_.target)-$($_.case)" })
+    $actual = @($results | ForEach-Object { "$($_.target)-$($_.case)" })
+    if ($summary.selected -ne $planned.Count -or (Compare-Object $expected $actual -CaseSensitive)) {
+        throw 'Reported scenarios differ from the catalog'
+    }
     if ($summary.fail) { throw "Example verification failed. See $reports/summary.json" }
+} catch {
+    if (Test-Path -LiteralPath $reports) {
+        [ordered]@{
+            toolchain = $Toolchain
+            group = $Group
+            error = $_.Exception.Message
+            completed = $results
+        } | ConvertTo-Json -Depth 5 | Set-Content "$reports/failure.json"
+    }
+    throw
 } finally {
     $env:XMAKE_CONFIGDIR = $previousConfig
     Pop-Location

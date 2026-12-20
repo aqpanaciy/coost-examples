@@ -22,9 +22,13 @@ Give additional cases unique names with `-Case`. For an expected error, check th
 Invoke-Example unitest_example 'wrong_extension' -Case failure -Arguments @('--paths', '--demo_failure') -ExitCode 1
 ```
 
-Keep a small regular case for every target. Register additional load cases in `Invoke-LongSuite` and include their targets in the long build step. Only the regular group checks coverage of every source in `examples/*.cc`. Both groups must select at least one scenario.
+Keep a small regular case for every target. Register additional load cases in `Invoke-LongSuite` and update the long scenario count. The runner derives the long build targets from those registrations. Only the regular group checks coverage of every source in `examples/*.cc`. Both groups must select at least one scenario.
 
 ## Verify the change
+
+From the repository root, run `pwsh -NoProfile -File scripts/verify.ps1 -Toolchain mingw -CatalogOnly` for a quick check. Use target names as link labels in the header table, separated by commas for shared links. Keep the counts in the README and header index consistent with the catalog output. Document individual operations and their limits separately from header coverage.
+
+The runner enumerates both suites before building. Keep registrations deterministic and guard fixture writes with `if (!$listing)`. Use a unique target and case pair within each group. Only the optional Windows symlink check can skip (errors 1314 and 50).
 
 Run the affected example from the repository root with MinGW-w64. For a new target or a change to shared tooling, run both suites in sequence so they can reuse the same ports.
 
@@ -36,6 +40,6 @@ pwsh -NoProfile -File scripts/verify.ps1 -Toolchain msvc -Group long
 git diff --check
 ```
 
-Review the [verification reports](README.md#verify-all-examples). In the pull request, describe the behavior, list the commands and compilers you used, and explain any skipped checks. Leave generated files, build outputs and local settings out of the change.
+Review the [verification reports](README.md#verify-all-examples). Push and pull request checks run the regular group. To verify load cases in CI, dispatch the [workflow](.github/workflows/verify.yml) with `long` and inspect the artifacts for both compilers. In the pull request, describe the behavior, list the commands and compilers you used, and explain any skipped checks. Leave generated files, build outputs and local settings out of the change.
 
 Write code comments and repository documentation in English. Original contributions follow the [MIT License](LICENSE). For third-party material, follow the [licensing guidance](AGENTS.md#licensing).
