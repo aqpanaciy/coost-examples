@@ -3,7 +3,7 @@
 [![Verify examples](https://github.com/aqpanaciy/coost-examples/actions/workflows/verify.yml/badge.svg?branch=main)](https://github.com/aqpanaciy/coost-examples/actions/workflows/verify.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-Learn [coost](https://github.com/idealvin/coost) with 37 runnable C++17 examples. Build them with xmake on Windows using MinGW-w64 or MSVC.
+Learn [coost](https://github.com/idealvin/coost) with 42 runnable C++17 examples. Build them with xmake on Windows using MinGW-w64 or MSVC.
 
 - [Run your first example](#build-and-run) or [verify all examples](#verify-all-examples).
 - [Browse the examples](#examples) or [find an example by public header](API-COVERAGE.md).
@@ -15,7 +15,7 @@ For a Russian-language guide and API reference, visit [coost-docs](https://githu
 
 Tested on Windows x64 in Release mode with C++17, MinGW-w64 GCC 16.2.0, xmake 3.1.2, PowerShell 7.7.0 and Git for Windows 2.56.1. Put `git`, `xmake` and the intended MinGW-w64 `g++` on `PATH`.
 
-The network examples use loopback. Keep TCP ports 24601 and 24603–24606 and UDP port 24602 free, or select a different port with `--port`. The IPv6 and configured service commands below also use TCP ports 24613 and 24616. The IPv6 run requires `::1`. The optional [symbolic link check](#system-and-low-level-utilities) requires permission to create links and reports a skip if Windows denies it.
+The network examples use loopback. For the regular suite, keep TCP ports 24601, 24603–24611, 24613 and 24616 and UDP ports 24602 and 24612 free. The IPv6 cases require `::1`. When running individual examples, select another free port with `--port`. The optional [symbolic link check](#system-and-low-level-utilities) requires permission to create links and reports a skip if Windows denies it.
 
 ## Build and run
 
@@ -40,7 +40,7 @@ xmake build hello_coost
 xmake run hello_coost
 ```
 
-Expect `Hello, coost!`. Build all 37 examples and run both consumers of the generated header with the following commands.
+Expect `Hello, coost!`. Build all 42 examples and run both consumers of the generated header with the following commands.
 
 ```powershell
 xmake build
@@ -61,7 +61,7 @@ pwsh -NoProfile -File scripts/verify.ps1 -Toolchain mingw
 pwsh -NoProfile -File scripts/verify.ps1 -Toolchain msvc
 ```
 
-Each invocation checks the coost revision and working tree, configures an isolated xmake build under `build/verify/<toolchain>/` and runs the regular group of 80 scenarios across all 37 targets. Explicitly passing `-Group regular` has the same effect. The runner compares output and exit codes, including the invalid flag, intentional unit test failure and both crash reports. Each process has a 30-second limit. Each crash launcher gets 40 seconds to check its child and report. Network scenarios run twice, with a check that each port can be bound before and after each run.
+Each invocation checks the coost revision and working tree, configures an isolated xmake build under `build/verify/<toolchain>/` and runs the regular group of 92 scenarios across all 42 targets. Explicitly passing `-Group regular` has the same effect. The runner compares output and exit codes, including the invalid flag, intentional unit test failure and both crash reports. Each process has a 30-second limit. Each crash launcher gets 40 seconds to check its child and report. Network scenarios run twice, with a check that each port can be bound before and after each run.
 
 Run the long group separately to build only [coroutines_scale](#coroutine-load) and its dependencies and check 20,000 coroutines. The default GitHub Actions jobs run the regular group.
 
@@ -106,8 +106,13 @@ Select a target name to open its source. The sections below the table show how t
 | [`timers_and_jobs`](examples/timers_and_jobs.cc) | Elapsed time, formatted local time, and scheduled callbacks | Verifies one-shot and periodic jobs or both calendar callbacks |
 | [`socket_tcp`](examples/socket_tcp.cc) | TCP framing with a network-order length | Reassembles 14 bytes, checks an idle timeout and observes EOF |
 | [`tcp_echo`](examples/tcp_echo.cc) | Concurrent TCP clients and an echo server | Three clients verify three replies each on IPv4 or IPv6 |
-| [`udp_echo`](examples/udp_echo.cc) | Datagram boundaries, sender addresses and timeouts | Checks two binary-safe echoes and a missing reply |
+| [`tcp_lifecycle`](examples/tcp_lifecycle.cc) | Stop a listener while three clients remain connected | Checks rejection, EOF, connection count and restart on the same port |
+| [`retry_backoff`](examples/retry_backoff.cc) | Retry a connection with a bounded exponential backoff | Connects on attempt two and exhausts three attempts offline |
+| [`binary_protocol`](examples/binary_protocol.cc) | Parse a versioned TCP frame with a bounded payload | Checks partial reads, unsupported headers, truncated data and oversized frames |
+| [`udp_echo`](examples/udp_echo.cc) | IPv4 and IPv6 datagrams, sender addresses and timeouts | Checks two binary-safe echoes and a missing reply |
 | [`rpc_manual`](examples/rpc_manual.cc) | Registering a service and handling failed calls | Verifies a reply, an unknown method and an offline server |
+| [`rpc_multi_service`](examples/rpc_multi_service.cc) | Register two services and dispatch calls from three clients | Counts six service calls and verifies ping and unknown method responses |
+| [`rpc_timeout`](examples/rpc_timeout.cc) | Delay a handler past the receive deadline | Checks the unchanged response, reconnect and isolation of the late reply |
 | [`rpc_generated`](examples/rpc_generated.cc) | Implementing a generated service interface | Receives `Hello, Ada #7` from the local service |
 | [`json_struct`](examples/json_struct.cc) | Generated JSON conversions | Preserves the name and number through a C++ structure |
 | [`files_and_paths`](examples/files_and_paths.cc) | Temporary files, paths and deferred cleanup | Verifies a binary read and removes the temporary directory |
@@ -312,17 +317,31 @@ xmake run tcp_echo
 xmake run tcp_echo --ipv6 --port=24613
 xmake build udp_echo
 xmake run udp_echo
+xmake run udp_echo --ipv6 --port=24612
+xmake build tcp_lifecycle
+xmake run tcp_lifecycle
+xmake build retry_backoff
+xmake run retry_backoff
+xmake build binary_protocol
+xmake run binary_protocol
 ```
 
 - `socket_tcp` (TCP 24601) queues a connection on the listener, accepts it, then sends a 32-bit length followed by a payload. Three-byte reads force the receiver to assemble the frame. After a 50 ms idle read, closing the client produces EOF on the server.
 - `tcp_echo` (TCP 24603) uses `127.0.0.1` by default and `::1` with `--ipv6`. A failed client connection gets one retry. Check for `verified=true` in each mode. Both modes use native `stop()` after the clients disconnect. The [pinned revision](scripts/coost.rev) includes the IPv6 fix from `435e166` and its regression tests.
-- `udp_echo` (UDP 24602) queues two datagrams of 3 and 9 bytes, including an embedded zero in the second. It echoes each packet to its sender and checks that a third read times out.
+- `udp_echo` (UDP 24602 on IPv4 or 24612 in the IPv6 command above) queues two datagrams of 3 and 9 bytes, including an embedded zero in the second. It echoes each packet to its sender and checks that a third read times out.
+- `tcp_lifecycle` (TCP 24607) waits for three one-byte acknowledgements. Stopping the listener rejects another connection but keeps the three handlers alive. An application event releases them. Expect `EOF=3 active=0`, then `EOF=1 active=0` and `same port restart=true` after a fresh server binds the same port.
+- `retry_backoff` (TCP 24609) schedules a listener only after the first connection fails. A signal confirms readiness before retrying. The client checks the two-byte acknowledgement, then repeats against an offline endpoint. Look for `connected on attempt=2 offline attempts=3`. Backoff grows from 25 to 50 ms between attempts. Windows may take several seconds to report each failed connection.
+- `binary_protocol` (TCP 24610) sends an eight-byte header in network order. Version and type occupy 16 bits each, followed by a 32-bit payload length. The receiver reads at most two payload bytes at a time and reconstructs five bytes including a zero. It rejects an unknown version, an unknown type, EOF after two bytes and a declared 1,025-byte body. The 1,024-byte limit is checked before allocating the body. Expect `partial reads, version, type, EOF and size limit verified=true`.
 
 ### RPC and generated data types
 
 ```powershell
 xmake build rpc_manual
 xmake run rpc_manual
+xmake build rpc_multi_service
+xmake run rpc_multi_service
+xmake build rpc_timeout
+xmake run rpc_timeout
 xmake build rpc_generated
 xmake run rpc_generated
 xmake build json_struct
@@ -330,6 +349,12 @@ xmake run json_struct
 ```
 
 `rpc_manual` (TCP 24604) registers `Echo.repeat` by hand. A successful call returns `hello`. An unknown method returns `api not found`. The last call deliberately targets the stopped server. In this coost revision, a failed connection leaves the response value unchanged. The example checks a sentinel and the library logs the connection error under `build/network-logs`.
+
+`rpc_multi_service` (TCP 24608) registers `Orders.read` and `Inventory.lookup`. Three clients check their own IDs in both replies. Each also sends an explicit `ping` through `call` to check `pong` and requests a missing method. Only the two registered methods increment the shared atomic counter. Expect `clients=3 service calls=6 pong and unknown method verified=true`.
+
+`rpc_timeout` (TCP 24611) holds a handler on an event past the 250 ms receive timeout. On the pinned revision the response still contains `"unchanged"`. The same client gets `pong` while the first handler is blocked, then gets another `pong` after releasing it. The late result never replaces either reply. Look for `late_finished=true` and `receive error logged=true` and inspect `build/network-logs/rpc_timeout.log` for `rpc recv error: Timed out`.
+
+A timeout ends the client wait. The handler may continue even after the listener stops. Keep the server alive while connection callbacks finish. This example relies on the pinned revision's default logging and a single scheduler. Because `rpc_server` exposes no connection count, it checks the TCP log until a fresh probe is the only connection and its close is recorded. This diagnostic technique is specific to the example.
 
 `rpc_generated` (TCP 24605) implements the generated `Greeter` interface and calls `Greeter.greet` with a regular `co::rpc_client`. The standalone `json_struct` example uses the same generated `Greeting` type for a JSON round-trip without opening a socket.
 

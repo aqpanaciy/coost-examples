@@ -214,6 +214,15 @@ function Invoke-Suite {
     foreach ($round in 1, 2) {
         Invoke-Example socket_tcp @('bytes=14', 'idle timeout=true peer EOF=true') -Port 24601 -Case "tcp-$round"
         Invoke-Example udp_echo @('bytes=3', 'bytes=9', 'two echoes verified, idle timeout=true') -Port 24602 -Case "udp-$round"
+        Invoke-Example udp_echo @('UDP loopback=::1', 'bytes=3', 'bytes=9', 'two echoes verified, idle timeout=true') -Port 24612 -Case "udp6-$round" -Arguments @('--ipv6', '--port=24612')
+        Invoke-Example tcp_lifecycle @('accepted=3 new connection rejected=true', 'EOF=3 active=0',
+            'EOF=1 active=0', 'same port restart=true') -Port 24607 -Case "lifecycle-$round"
+        Invoke-Example retry_backoff @('retry after 25 ms', 'retry after 50 ms',
+            'connected on attempt=2 offline attempts=3') -Port 24609 -Case "retry-$round"
+        Invoke-Example binary_protocol 'partial reads, version, type, EOF and size limit verified=true' -Port 24610 -Case "frames-$round"
+        Invoke-Example rpc_multi_service 'clients=3 service calls=6 pong and unknown method verified=true' -Port 24608 -Case "services-$round"
+        Invoke-Example rpc_timeout @('timeout=true entered=true reply="unchanged"', 'reconnected={"res":"pong"}',
+            'late_finished=true final={"res":"pong"}', 'receive error logged=true') -Port 24611 -Case "timeout-$round"
         Invoke-Example tcp_echo '127.0.0.1 clients=3 requests_per_client=3 verified=true' -Port 24603 -Case "ipv4-$round"
         Invoke-Example tcp_echo '::1 clients=3 requests_per_client=3 verified=true' -Port 24613 -Case "ipv6-$round" -Arguments @('--ipv6', '--port=24613')
         Invoke-Example rpc_manual @('"reply":"hello"', 'api not found', 'after shutdown="unchanged"') -Port 24604 -Case "rpc-$round"

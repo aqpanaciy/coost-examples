@@ -12,7 +12,7 @@ See [selected operations](#selected-operations) for individual checks, limits an
 | `atomic.h` | Count from multiple threads and update a value with compare-and-swap | [threads_and_atomics](README.md#threads-and-scheduled-jobs), [coroutines_scale](README.md#coroutine-load) |
 | `base64.h` | Round-trip binary data through Base64 | [encoding_and_hashes](README.md#system-and-low-level-utilities), [hash_streaming](README.md#system-and-low-level-utilities) |
 | `benchmark.h` | Compare string construction and character counting with separate baselines | [benchmark_example](README.md#string-benchmark) |
-| `byte_order.h` | Convert integers between host and network byte order | [socket_tcp](README.md#loopback-sockets), [encoding_and_hashes](README.md#system-and-low-level-utilities) |
+| `byte_order.h` | Convert integers between host and network byte order | [socket_tcp, binary_protocol](README.md#loopback-sockets), [encoding_and_hashes](README.md#system-and-low-level-utilities) |
 | `clist.h` | Insert and remove elements in an intrusive list | [memory_and_containers](README.md#system-and-low-level-utilities) |
 | `closure.h` | Bind arguments and show reusable and one-shot callbacks | [coroutines_basic](README.md#coroutines) |
 | `co.h` | Launch and synchronize coroutines, reuse resources, and handle timers and I/O events | [coroutines_basic, coroutines_sync, coroutines_advanced](README.md#coroutines), [worker_pool, resource_pool, coroutine_timeout, coroutines_sleep](README.md#queues-resources-and-deadlines), [coroutines_scale](README.md#coroutine-load), [unitest_async](README.md#test-coroutine-results) |
@@ -31,13 +31,13 @@ See [selected operations](#selected-operations) for individual checks, limits an
 | `path.h` | Join, normalize, and inspect paths | [files_and_paths](README.md#system-and-low-level-utilities), [fs_deep_dive](README.md#system-and-low-level-utilities) |
 | `print.h` | Print with `co::println`, including from two threads | [hello_coost](README.md#build-and-run), [flags_config](README.md#cli-and-configuration) |
 | `rand.h` | Generate bounded values and strings, and replay seeded sequences | [random_values](README.md#system-and-low-level-utilities) |
-| `rpc.h` | Register a service and exchange JSON requests and responses | [rpc_manual, rpc_generated](README.md#rpc-and-generated-data-types) |
+| `rpc.h` | Register a service and exchange JSON requests and responses | [rpc_manual, rpc_generated, rpc_multi_service, rpc_timeout](README.md#rpc-and-generated-data-types) |
 | `sha256.h` | Compare a SHA-256 digest against a known test vector | [encoding_and_hashes](README.md#system-and-low-level-utilities), [hash_streaming](README.md#system-and-low-level-utilities) |
-| `sock.h` | Exchange loopback messages over low-level TCP and UDP sockets | [socket_tcp, udp_echo](README.md#loopback-sockets) |
+| `sock.h` | Exchange loopback messages over low-level TCP and UDP sockets | [socket_tcp, udp_echo, binary_protocol, retry_backoff](README.md#loopback-sockets) |
 | `stl.h` | Count list items with a hash map and look up frequencies in sorted key order | [memory_and_containers](README.md#system-and-low-level-utilities) |
 | `string.h` | Modify strings, search substrings, and convert numbers | [strings_and_numbers](README.md#strings-and-json), [text_parsing](README.md#strings-and-json) |
 | `tasked.h` | Run one-shot and recurring tasks and stop their scheduler | [timers_and_jobs](README.md#threads-and-scheduled-jobs), [config_reload](README.md#cli-and-configuration) |
-| `tcp.h` | Run a coroutine-based TCP client and echo server | [tcp_echo](README.md#loopback-sockets) |
+| `tcp.h` | Run a coroutine-based TCP client and echo server | [tcp_echo, tcp_lifecycle, retry_backoff](README.md#loopback-sockets) |
 | `thread.h` | Coordinate OS threads with a synchronization event | [threads_and_atomics](README.md#threads-and-scheduled-jobs) |
 | `time.h` | Measure elapsed time and format calendar time | [coroutines_sleep](README.md#queues-resources-and-deadlines), [timers_and_jobs](README.md#threads-and-scheduled-jobs), [system_info](README.md#system-and-low-level-utilities) |
 | `unitest.h` | Select test groups and observe a failed expectation in the exit status | [unitest_example](README.md#unit-tests), [unitest_async](README.md#test-coroutine-results) |
@@ -143,6 +143,19 @@ The header index records where each header is used. The tables below describe a 
 | [coroutines_scale](examples/coroutines_scale.cc) — `co::atomic_inc`, `co::event` | `default`, `scale-20000` | Both counters must equal the batch size (256 regular, 20,000 long). Release all workers together. The 15-second deadline is an application choice. | Example |
 | [coroutines_scale](examples/coroutines_scale.cc) — count validation | `zero`, `oversized` | Reject 0 and 20,001 with exit 2 before scheduling work. | Example |
 | [benchmark_example](examples/benchmark_example.cc) — `BM_sub_group_begin`, `BM_use` | `default` | Verify equal strings and match counts before timing. Require both pairs of rows without comparing speeds. | Example |
+
+### Loopback lifecycle and protocols
+
+The runner adds `-1` and `-2` to the case names below. Both passes check that the port can be bound before and after the process runs.
+
+| Operation | Runner case prefix | Checked result and limit | Status |
+| --- | --- | --- | --- |
+| [tcp_lifecycle](examples/tcp_lifecycle.cc) — `tcp_server::stop`, `conn_num`, `tcp_client::recv` | `lifecycle` | After three acknowledgements a new connection fails. Release handlers, read EOF, observe zero connections and repeat with a new server on the same port. No platform-specific refusal code is required. | Observed |
+| [retry_backoff](examples/retry_backoff.cc) — `tcp_client::connect`, `co::event`, `co::sleep` | `retry` | Startup follows a failed attempt. Verify the acknowledgement on attempt two and stop after three failures when offline. Delays and limits are application choices. | Example |
+| [udp_echo](examples/udp_echo.cc) — `udp_socket`, `sendto`, `recvfrom` | `udp`, `udp6` | Verify address family, two payloads and an idle timeout on IPv4 and IPv6 loopback. | Observed |
+| [binary_protocol](examples/binary_protocol.cc) — `hton16`, `hton32`, `ntoh16`, `ntoh32`, `recvn`, `recv` | `frames` | Compare the valid header with fixed wire bytes. Read a binary body in chunks and distinguish unsupported version, type, premature EOF and length above 1 KiB. | Example |
+| [rpc_multi_service](examples/rpc_multi_service.cc) — `add_service`, `call` | `services` | Three clients get matching service names and IDs, pong and an unknown-method error. Only six application calls reach the counter. | Example |
+| [rpc_timeout](examples/rpc_timeout.cc) — `call`, `co::timeout`, `log::set_write_cb` | `timeout` | A receive timeout preserves the sentinel and logs an error. Verify recovery with the same client before and after the delayed handler finishes. The drain check depends on the pinned TCP log format. | Observed |
 
 ### Independent checks in coost-docs
 
