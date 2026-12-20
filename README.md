@@ -3,7 +3,7 @@
 [![Verify examples](https://github.com/aqpanaciy/coost-examples/actions/workflows/verify.yml/badge.svg?branch=main)](https://github.com/aqpanaciy/coost-examples/actions/workflows/verify.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-Learn [coost](https://github.com/idealvin/coost) with 28 runnable C++17 examples. Build them with xmake on Windows using MinGW-w64 or MSVC.
+Learn [coost](https://github.com/idealvin/coost) with 31 runnable C++17 examples. Build them with xmake on Windows using MinGW-w64 or MSVC.
 
 - [Run your first example](#build-and-run) or [verify all examples](#verify-all-examples).
 - [Browse the examples](#examples) or [find an example by public header](API-COVERAGE.md).
@@ -40,7 +40,7 @@ xmake build hello_coost
 xmake run hello_coost
 ```
 
-Expect `Hello, coost!`. Build all 28 examples and run both consumers of the generated header with the following commands.
+Expect `Hello, coost!`. Build all 31 examples and run both consumers of the generated header with the following commands.
 
 ```powershell
 xmake build
@@ -61,7 +61,7 @@ pwsh -NoProfile -File scripts/verify.ps1 -Toolchain mingw
 pwsh -NoProfile -File scripts/verify.ps1 -Toolchain msvc
 ```
 
-Each invocation checks the coost revision and working tree, configures an isolated xmake build under `build/verify/<toolchain>/` and runs 63 scenarios across 28 targets. The runner compares output and exit codes, including the invalid flag, intentional unit test failure and both crash reports. Each process has a 30-second limit. Each crash launcher gets 40 seconds to check its child and report. Network scenarios run twice, with a check that each port can be bound before and after each run.
+Each invocation checks the coost revision and working tree, configures an isolated xmake build under `build/verify/<toolchain>/` and runs 68 scenarios across 31 targets. The runner compares output and exit codes, including the invalid flag, intentional unit test failure and both crash reports. Each process has a 30-second limit. Each crash launcher gets 40 seconds to check its child and report. Network scenarios run twice, with a check that each port can be bound before and after each run.
 
 The script prints the run directory under `build/verify/<toolchain>/reports/`. Inspect `summary.json` for the compiler, revision, scenario results and failure reasons. The same directory contains build logs, console output and crash reports. A Windows error of 1314 or 50 can skip the optional symbolic link check. Any unexpected failure returns a nonzero exit code.
 
@@ -79,11 +79,13 @@ Select a target name to open its source. The sections below the table show how t
 | --- | --- | --- |
 | [`hello_coost`](examples/hello_coost.cc) | Including `co/all.h`, linking `libco`, and calling `co::println` | Prints `Hello, coost!` and exits with status zero |
 | [`flags_config`](examples/flags_config.cc) | Typed flags, aliases, parse callbacks, config files and worker threads | Shows effective settings, arguments and the order of configuration overrides |
+| [`config_reload`](examples/config_reload.cc) | Poll a JSON file and validate updates | Keeps the last working settings through invalid edits and applies a correction |
 | [`strings_and_numbers`](examples/strings_and_numbers.cc) | Search, replacement, splitting, self-append, binary strings, and numeric conversion | Prints the search results, converted values, and detected parse error |
 | [`text_parsing`](examples/text_parsing.cc) | Trim and validate a record, split fields, escape text and format a pointer | Preserves commas in the label and reports invalid fields |
 | [`json_roundtrip`](examples/json_roundtrip.cc) | Reading, validating, editing, and serializing JSON | Prints the updated object and verifies its fields after parsing it again |
 | [`json_inspect`](examples/json_inspect.cc) | Walk a typed object, inspect debug output and delete array elements | Checks two serializations and shows how deletion affects order |
 | [`logging`](examples/logging.cc) | Log levels, file and console output, and reporting an OS error | Writes `logging.log` and reports the system error if the requested file cannot be opened |
+| [`log_sink`](examples/log_sink.cc) | Capture buffered records with optional local logging | Checks three ordered markers after shutdown and compares the local copy when enabled |
 | [`crash_report`](examples/crash_report.cc) | `runtime_assert`, `log::check`, and stack traces | The PowerShell launcher verifies both child failures and their `.fatal` reports |
 | [`coroutines_basic`](examples/coroutines_basic.cc) | Arguments, callbacks, sleep, scheduler IDs, and a wait group | Three squares sum to 28 over two passes |
 | [`coroutines_sync`](examples/coroutines_sync.cc) | A mutex, an auto-reset event, and a resource pool | Counts 400 increments, observes a signal and a timeout, and reuses a pooled value |
@@ -101,6 +103,7 @@ Select a target name to open its source. The sections below the table show how t
 | [`system_info`](examples/system_info.cc) | Process details, environment, signals and shell commands | Restores an environment variable, handles SIGTERM and prints a marker |
 | [`memory_and_containers`](examples/memory_and_containers.cc) | Allocation, ownership, intrusive lists and STL containers | Checks alignment, preserved bytes, frequency counts and object lifetimes |
 | [`encoding_and_hashes`](examples/encoding_and_hashes.cc) | Base64, hashes and network byte order | Checks known values and malformed padding |
+| [`hash_streaming`](examples/hash_streaming.cc) | Incremental MD5 and SHA-256 with six chunk sizes | Compares raw bytes and hex with one-shot digests and known vectors, then checks Base64 |
 | [`random_values`](examples/random_values.cc) | Bounded numbers, character generation and explicit seeds | Checks 1,000 rolls and two character sets or replays two seeded sequences |
 | [`unitest_example`](examples/unitest_example.cc) | Test groups, named cases and expectations | Passes by default and returns 1 for the intentional failure |
 | [`benchmark_example`](examples/benchmark_example.cc) | Appending with and without reserving space | Reports two rows of timing results |
@@ -137,6 +140,24 @@ Use `lifecycle` as the first argument to run the callback example. The before ca
 | `xmake run flags_config lifecycle --count=0` | Parsing succeeds with `before=3 after=0`. The application prints `count must be positive` and exits with 2. |
 
 These are executable exit codes. To inspect one directly in the default MinGW-w64 build, run `.\build\mingw\x86_64\release\flags_config.exe lifecycle --count=0` and check `$LASTEXITCODE`.
+
+#### Reload a small configuration file
+
+```powershell
+xmake build config_reload
+xmake run config_reload
+```
+
+The example writes its own JSON file under `build/reload-…` and polls it once per second with `co::tasked`. For this small file (up to 1 KiB), comparing bytes catches same-size edits even if the filesystem reports the same modification time. The example stages each edit between polls.
+
+| Input | Active version | Workers |
+| --- | --- | --- |
+| Initial file, then an unchanged poll | 1 | 2 |
+| Valid update | 2 | 4 |
+| Older version, string worker count, zero workers, then incomplete JSON | 2 throughout | 4 throughout |
+| Corrected update | 3 | 6 |
+
+Only a newer integer version with an integer worker count from 1 to 8 replaces the active settings. Expect `applied version=3 workers=6` followed by `scheduler stopped, cleanup=true`. No manual edits are needed.
 
 ### Strings and JSON
 
@@ -186,6 +207,20 @@ xmake build crash_report
 The logging example mirrors messages to the console and flushes the file before exit. Level `1` filters out debug messages. The second call exercises the file-open error and exits with status 2 if the input is missing. Inspect `build/logging-demo/logging.log` for the recorded messages.
 
 The Windows PowerShell launcher runs each intentional failure in a child process with a timeout. It prints the paths to the separate reports under `build/crash-report-…` and succeeds only if both children fail and record their diagnostic and stack frames. Use `-Executable` to point it at a different build configuration.
+
+#### Capture and rotate logs
+
+```powershell
+xmake build log_sink
+xmake run log_sink
+xmake run log_sink --local
+xmake build logging
+xmake run logging --log_rotation
+```
+
+Each run prints its own directory under `build/`. The sink copies the exact byte count supplied to the callback. A buffer may hold several records. After `log::close()`, expect `markers=3 local=false` with an empty directory or `markers=3 local=true` with an identical copy in `log_sink.log`.
+
+Run `--log_rotation` on its own. Each of four messages has a 512-byte payload, enough to cross the 256-byte threshold in a single flush. The example verifies the first archive before proceeding. After shutdown, expect `rotation verified: archives=2 batches=3,4`. Inspect `logging.log.list` and the two named archives in the printed directory. Each write triggers rotation, so no active `logging.log` remains.
 
 ### Coroutines
 
@@ -272,6 +307,8 @@ xmake run memory_and_containers
 xmake run memory_and_containers --stl
 xmake build encoding_and_hashes
 xmake run encoding_and_hashes
+xmake build hash_streaming
+xmake run hash_streaming
 xmake build random_values
 xmake run random_values
 xmake run random_values --seeded
@@ -284,6 +321,7 @@ xmake run fs_deep_dive --missing
 - `memory_and_containers` grows a 64-byte-aligned allocation from 128 to 512 bytes and verifies the original bytes. It counts three destructors across manual, unique and shared ownership, checks a deque and map, and removes caller-owned nodes from a list. The final line, `static object destroyed`, appears during process teardown.
 - `memory_and_containers --stl` counts the list values 3, 1, 3, 2 in a hash map. A sorted set determines the lookup order. A vector using `co::stl_allocator` destroys one element on removal and two on scope exit. Expect `list=4 keys=3 counts=1,1,2 destroyed=3`.
 - `encoding_and_hashes` round-trips four bytes as `AP8QQQ==`. In the tested revision, decoding either `AA=A` or empty input returns an empty string. The example checks MD5, SHA-256 and the word-size-specific MurmurHash of `abc`, then verifies the network bytes of `0x12345678`.
+- `hash_streaming` feeds the empty input and the byte sequence 0 through 255 to both digest APIs. Look for `verified bytes=0` and `verified bytes=256` with chunk sizes 1, 7, 63, 64, 65 and 256. The last line encodes the 32 raw SHA-256 bytes as `QK/y6dLYki5Hr9RkjmlnSXFYeF+9Hahw5xECZr+USIA=`.
 - `random_values` maps the range of `co::rand()` to die rolls from 1 to 6. It verifies all 17 characters written by `randchars` and a 32-character lowercase hexadecimal string generated with `randstr("0-9a-f", 32)`. The printed samples vary.
 - `random_values --seeded` starts two independent 32-bit states at 1 and two 64-bit states at 0. Each pair must produce matching values and matching updated states for 1,000 steps. Expect `rand and rand64 replayed 1000 steps, state advanced`. See [operation coverage](API-COVERAGE.md#selected-operations) for the different ranges.
 

@@ -157,6 +157,15 @@ function Invoke-Suite {
         '--min_log_level=1', '--log_dir=normal') -LogFile 'normal/logging.log'
     Invoke-Example logging 'Cannot open missing.txt' -Case missing -ExitCode 2 -Arguments @(
         '--input=missing.txt', '--log_dir=missing') -LogFile 'missing/logging.log'
+    Invoke-Example logging 'rotation verified: archives=2 batches=3,4' -Case rotation -Arguments '--log_rotation'
+    Invoke-Example log_sink 'markers=3 local=false'
+    Invoke-Example log_sink 'markers=3 local=true' -Case local -Arguments '--local'
+    Invoke-Example hash_streaming @('verified bytes=0 chunk sizes=1,7,63,64,65,256',
+        'verified bytes=256 chunk sizes=1,7,63,64,65,256', 'SHA-256 Base64=QK/y6dLYki5Hr9RkjmlnSXFYeF+9Hahw5xECZr+USIA=')
+    Invoke-Example config_reload @('applied version=1 workers=2', 'unchanged version=1 workers=2',
+        'applied version=2 workers=4', 'invalid settings version=2 workers=4',
+        'invalid types version=2 workers=4', 'invalid JSON version=2 workers=4',
+        'applied version=3 workers=6', 'scheduler stopped, cleanup=true')
     foreach ($scenario in 'assert', 'check') {
         Invoke-Example crash_report @("$scenario exited with code", 'crash_report.fatal') -Case $scenario
     }

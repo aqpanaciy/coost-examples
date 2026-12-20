@@ -10,7 +10,7 @@ See [selected operations](#selected-operations) for individual checks, limits an
 | `all.h` | Compile and link a program using the umbrella header | [hello_coost](README.md#build-and-run) |
 | `assert.h` | Observe a failed runtime assertion in a child process | [crash_report](README.md#logging-and-crash-diagnostics) |
 | `atomic.h` | Count from multiple threads and update a value with compare-and-swap | [threads_and_atomics](README.md#threads-and-scheduled-jobs) |
-| `base64.h` | Round-trip binary data through Base64 | [encoding_and_hashes](README.md#system-and-low-level-utilities) |
+| `base64.h` | Round-trip binary data through Base64 | [encoding_and_hashes](README.md#system-and-low-level-utilities), [hash_streaming](README.md#system-and-low-level-utilities) |
 | `benchmark.h` | Compare string construction with and without reserving capacity | [benchmark_example](README.md#string-benchmark) |
 | `byte_order.h` | Convert integers between host and network byte order | [socket_tcp](README.md#loopback-sockets), [encoding_and_hashes](README.md#system-and-low-level-utilities) |
 | `clist.h` | Insert and remove elements in an intrusive list | [memory_and_containers](README.md#system-and-low-level-utilities) |
@@ -21,10 +21,10 @@ See [selected operations](#selected-operations) for individual checks, limits an
 | `dtoa.h` | Format floating-point values | [strings_and_numbers](README.md#strings-and-json) |
 | `error.h` | Retrieve an error code and print its message | [logging](README.md#logging-and-crash-diagnostics) |
 | `flag.h` | Parse typed flags, inspect callbacks and help, and override a configuration file | [flags_config](README.md#cli-and-configuration) |
-| `fs.h` | Create, inspect, move, and remove temporary files and directories | [files_and_paths](README.md#system-and-low-level-utilities), [fs_deep_dive](README.md#system-and-low-level-utilities) |
-| `json.h` | Parse, construct, update, and serialize nested JSON | [json_roundtrip](README.md#strings-and-json), [json_inspect](README.md#strings-and-json) |
-| `log.h` | Configure log levels and output, then capture a crash report | [logging and crash_report](README.md#logging-and-crash-diagnostics) |
-| `md5.h` | Compare an MD5 digest against a known test vector | [encoding_and_hashes](README.md#system-and-low-level-utilities) |
+| `fs.h` | Create, inspect, move, and remove temporary files and directories | [files_and_paths](README.md#system-and-low-level-utilities), [fs_deep_dive](README.md#system-and-low-level-utilities), [config_reload](README.md#cli-and-configuration) |
+| `json.h` | Parse, construct, update, and serialize nested JSON | [json_roundtrip](README.md#strings-and-json), [json_inspect](README.md#strings-and-json), [config_reload](README.md#cli-and-configuration) |
+| `log.h` | Configure log levels and output, then capture a crash report | [logging and crash_report](README.md#logging-and-crash-diagnostics), [log_sink](README.md#logging-and-crash-diagnostics) |
+| `md5.h` | Compare an MD5 digest against a known test vector | [encoding_and_hashes](README.md#system-and-low-level-utilities), [hash_streaming](README.md#system-and-low-level-utilities) |
 | `mem.h` | Allocate aligned memory and manage object lifetime with coost pointers | [memory_and_containers](README.md#system-and-low-level-utilities) |
 | `murmur_hash.h` | Hash known inputs and compare against expected values | [encoding_and_hashes](README.md#system-and-low-level-utilities) |
 | `os.h` | Inspect process information, executable paths, and environment variables | [system_info](README.md#system-and-low-level-utilities) |
@@ -32,11 +32,11 @@ See [selected operations](#selected-operations) for individual checks, limits an
 | `print.h` | Print with `co::println`, including from two threads | [hello_coost](README.md#build-and-run), [flags_config](README.md#cli-and-configuration) |
 | `rand.h` | Generate bounded values and strings, and replay seeded sequences | [random_values](README.md#system-and-low-level-utilities) |
 | `rpc.h` | Register a service and exchange JSON requests and responses | [rpc_manual, rpc_generated](README.md#rpc-and-generated-data-types) |
-| `sha256.h` | Compare a SHA-256 digest against a known test vector | [encoding_and_hashes](README.md#system-and-low-level-utilities) |
+| `sha256.h` | Compare a SHA-256 digest against a known test vector | [encoding_and_hashes](README.md#system-and-low-level-utilities), [hash_streaming](README.md#system-and-low-level-utilities) |
 | `sock.h` | Exchange loopback messages over low-level TCP and UDP sockets | [socket_tcp, udp_echo](README.md#loopback-sockets) |
 | `stl.h` | Count list items with a hash map and look up frequencies in sorted key order | [memory_and_containers](README.md#system-and-low-level-utilities) |
 | `string.h` | Modify strings, search substrings, and convert numbers | [strings_and_numbers](README.md#strings-and-json), [text_parsing](README.md#strings-and-json) |
-| `tasked.h` | Run one-shot and recurring tasks and stop their scheduler | [timers_and_jobs](README.md#threads-and-scheduled-jobs) |
+| `tasked.h` | Run one-shot and recurring tasks and stop their scheduler | [timers_and_jobs](README.md#threads-and-scheduled-jobs), [config_reload](README.md#cli-and-configuration) |
 | `tcp.h` | Run a coroutine-based TCP client and echo server | [tcp_echo](README.md#loopback-sockets) |
 | `thread.h` | Coordinate OS threads with a synchronization event | [threads_and_atomics](README.md#threads-and-scheduled-jobs) |
 | `time.h` | Measure elapsed time and format calendar time | [timers_and_jobs](README.md#threads-and-scheduled-jobs), [system_info](README.md#system-and-low-level-utilities) |
@@ -104,6 +104,27 @@ The header index records where each header is used. The tables below describe a 
 | `fs::file::open`, `seek`, `read`, `write` | `default` | Truncate (w), append (a), read (r), overwrite in place (m), then read and write (+). Check a slice and the full six bytes after reopening. | Contract |
 | `fs::dir` iterator and `all()` | `default` | Sort two independent listings and compare both with the expected two names. Enumeration order is unspecified. | Example |
 | `fs::mv`, `path::split`, `dir`, `ext`, `fs::rm` | `default`, `missing` | Check the renamed path and confirm the old name is gone. Recursive cleanup runs on success and on the deliberate open error. | Example |
+
+### [log_sink](examples/log_sink.cc) and [logging](examples/logging.cc)
+
+| Operation | Runner case | Checked result and limit | Status |
+| --- | --- | --- | --- |
+| `log::set_write_cb`, `log::close` | `default`, `local` in log_sink | Copy buffers by length and find all three markers once, in order, after close. With local output enabled the file matches the captured bytes. No callback count is assumed. | Contract |
+| `max_log_file_size`, `max_log_file_num` | `rotation` in logging | Confirm the first rename. After four separate oversized flushes, the list names archives 3 and 4. Only these files and the list remain. The callback follows the local write on this revision. | Observed |
+
+### [hash_streaming](examples/hash_streaming.cc)
+
+| Operation | Runner case | Checked result and limit | Status |
+| --- | --- | --- | --- |
+| MD5 and SHA-256 init, update, final | `default` | Compare 16 and 32 raw bytes with one-shot digests, then compare hex with fixed vectors. Finalize empty contexts and exercise six chunk sizes on bytes 0 through 255. | Contract |
+| `base64_encode`, `base64_decode` | `default` | Round-trip both inputs and compare the encoded binary SHA-256 digest with a fixed string. | Contract |
+
+### [config_reload](examples/config_reload.cc)
+
+| Operation | Runner case | Checked result and limit | Status |
+| --- | --- | --- | --- |
+| `fs::file`, `json::any::parse_from` | `default` | Read at most 1 KiB plus one overflow byte. Compare contents on each poll. Reject stale versions, wrong types, invalid worker counts and malformed JSON without changing either active field. | Example |
+| `co::tasked::run_every`, `stop` | `default` | Check active versions 1, 1, 2, 2, 2, 2, 2, 3. Stop from the main thread before deleting the file. The example serializes edits and polls. | Example |
 
 ### Independent checks in coost-docs
 
