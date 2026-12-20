@@ -52,6 +52,7 @@ local examples = {
     "resource_pool",
     "coroutine_timeout",
     "coroutines_sleep",
+    "coroutines_scale",
     "threads_and_atomics",
     "timers_and_jobs",
     "socket_tcp",
@@ -68,6 +69,7 @@ local examples = {
     "random_values",
     "memory_and_containers",
     "unitest_example",
+    "unitest_async",
     "benchmark_example",
     "json_service"
 }

@@ -1,12 +1,14 @@
 #requires -Version 7.2
 [CmdletBinding()]
 param(
-    [Parameter(Mandatory)][ValidateSet('mingw', 'msvc')][string]$Toolchain
+    [Parameter(Mandatory)][ValidateSet('mingw', 'msvc')][string]$Toolchain,
+    [ValidateSet('regular', 'long')][string]$Group = 'regular'
 )
 
 $ErrorActionPreference = 'Stop'
 if (!$IsWindows) { throw 'Verification requires Windows x64.' }
 $Toolchain = $Toolchain.ToLowerInvariant()
+$Group = $Group.ToLowerInvariant()
 $root = (Resolve-Path "$PSScriptRoot/..").Path
 $build = Join-Path $root "build/verify/$Toolchain"
 $reports = Join-Path $build ('reports/' + [guid]::NewGuid().ToString('N'))
@@ -116,6 +118,10 @@ function Invoke-Example {
     }
 }
 
+function Invoke-LongSuite {
+    Invoke-Example coroutines_scale 'coroutines=20000 started=20000 completed=20000' -Case scale-20000 -Arguments '--count=20000'
+}
+
 function Invoke-Suite {
     Invoke-Example hello_coost 'Hello, coost!'
     Invoke-Example flags_config 'label=default count=3 workers=false'
@@ -182,6 +188,9 @@ function Invoke-Suite {
             'late ready=false observed=0 worker_result=42') @mode
     }
     Invoke-Example coroutines_sleep @('co::sleep start peer end', 'time::sleep start end peer')
+    Invoke-Example coroutines_scale 'coroutines=256 started=256 completed=256'
+    Invoke-Example coroutines_scale 'Use --count=1..20000' -Case zero -Arguments '--count=0' -ExitCode 2
+    Invoke-Example coroutines_scale 'Use --count=1..20000' -Case oversized -Arguments '--count=20001' -ExitCode 2
     Invoke-Example threads_and_atomics @('processed=4000', 'winners=1')
     Invoke-Example timers_and_jobs @('run_in #1', 'run_every #2', 'completed=true')
     Invoke-Example timers_and_jobs @('run_at #1', 'run_daily #1', 'completed=true') -Case calendar -Arguments '--calendar'
@@ -197,7 +206,9 @@ function Invoke-Suite {
     Invoke-Example random_values 'rand and rand64 replayed 1000 steps, state advanced' -Case seeded -Arguments '--seeded'
     Invoke-Example unitest_example @('begin test: paths', 'begin test: strings', 'All tests passed!')
     Invoke-Example unitest_example @('wrong_extension', 'failed: .json vs .txt', '1 case from 1 test failed') -Case failure -Arguments @('--paths', '--demo_failure') -ExitCode 1
-    Invoke-Example benchmark_example @('|  append', 'reserve_then_append')
+    Invoke-Example unitest_async @('begin test: async_results', 'squares_in_input_order', 'All tests passed!')
+    Invoke-Example unitest_async @('wrong_total', 'failed: 30 vs 31', '1 case from 1 test failed') -Case failure -Arguments '--demo_failure' -ExitCode 1
+    Invoke-Example benchmark_example @('verified matches=32', '|  append', 'reserve_then_append', 'scan_bytes', 'find_each')
 
     # Reuse the same ports on the second pass to catch shutdown problems.
     foreach ($round in 1, 2) {
@@ -241,17 +252,24 @@ try {
         $compiler = "MSVC $((Get-Item -LiteralPath $cl).VersionInfo.FileVersion)"
     }
     Write-Host "$compiler Windows x64 Release"
-    Invoke-BuildStep build @('build', '-j', '6')
-    if (!(Test-Path "$build/generated/messages.h")) { throw 'Missing generated header' }
-    Invoke-Suite
+    if ($Group -eq 'long') {
+        Invoke-BuildStep build @('build', '-j', '6', 'coroutines_scale')
+        Invoke-LongSuite
+    } else {
+        Invoke-BuildStep build @('build', '-j', '6')
+        if (!(Test-Path "$build/generated/messages.h")) { throw 'Missing generated header' }
+        Invoke-Suite
+    }
     $targets = @(Get-ChildItem examples/*.cc -File | Select-Object -ExpandProperty BaseName)
-    $covered = @($results.target | Sort-Object -Unique)
+    $covered = @($results | Select-Object -ExpandProperty target | Sort-Object -Unique)
     $summary = [ordered]@{
         toolchain = $Toolchain
         compiler = $compiler
         configuration = 'Windows x64 Release'
         xmake = (xmake --version | Select-Object -First 1) -replace '\x1b\[[0-9;]*m', ''
         coost = (Get-Content scripts/coost.rev -Raw).Trim()
+        group = $Group
+        selected = $results.Count
         targets = $covered.Count
         pass = @($results.Where({ $_.status -eq 'pass' })).Count
         skip = @($results.Where({ $_.status -eq 'skip' })).Count
@@ -259,8 +277,9 @@ try {
         results = $results
     }
     $summary | ConvertTo-Json -Depth 5 | Set-Content "$reports/summary.json"
-    Write-Host "Targets $($summary.targets), passed $($summary.pass), skipped $($summary.skip), failed $($summary.fail)"
-    if (Compare-Object $targets $covered) { throw 'Verification targets differ from examples/*.cc' }
+    Write-Host "Group $Group, targets $($summary.targets), selected $($summary.selected), passed $($summary.pass), skipped $($summary.skip), failed $($summary.fail)"
+    if (!$summary.selected) { throw "No scenarios selected for group '$Group'. See $reports/summary.json" }
+    if ($Group -eq 'regular' -and (Compare-Object $targets $covered)) { throw 'Verification targets differ from examples/*.cc' }
     if ($summary.fail) { throw "Example verification failed. See $reports/summary.json" }
 } finally {
     $env:XMAKE_CONFIGDIR = $previousConfig

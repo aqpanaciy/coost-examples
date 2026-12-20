@@ -9,13 +9,13 @@ See [selected operations](#selected-operations) for individual checks, limits an
 | `align.h` | Round sizes and addresses up and down to an alignment boundary | [memory_and_containers](README.md#system-and-low-level-utilities) |
 | `all.h` | Compile and link a program using the umbrella header | [hello_coost](README.md#build-and-run) |
 | `assert.h` | Observe a failed runtime assertion in a child process | [crash_report](README.md#logging-and-crash-diagnostics) |
-| `atomic.h` | Count from multiple threads and update a value with compare-and-swap | [threads_and_atomics](README.md#threads-and-scheduled-jobs) |
+| `atomic.h` | Count from multiple threads and update a value with compare-and-swap | [threads_and_atomics](README.md#threads-and-scheduled-jobs), [coroutines_scale](README.md#coroutine-load) |
 | `base64.h` | Round-trip binary data through Base64 | [encoding_and_hashes](README.md#system-and-low-level-utilities), [hash_streaming](README.md#system-and-low-level-utilities) |
-| `benchmark.h` | Compare string construction with and without reserving capacity | [benchmark_example](README.md#string-benchmark) |
+| `benchmark.h` | Compare string construction and character counting with separate baselines | [benchmark_example](README.md#string-benchmark) |
 | `byte_order.h` | Convert integers between host and network byte order | [socket_tcp](README.md#loopback-sockets), [encoding_and_hashes](README.md#system-and-low-level-utilities) |
 | `clist.h` | Insert and remove elements in an intrusive list | [memory_and_containers](README.md#system-and-low-level-utilities) |
 | `closure.h` | Bind arguments and show reusable and one-shot callbacks | [coroutines_basic](README.md#coroutines) |
-| `co.h` | Launch and synchronize coroutines, reuse resources, and handle timers and I/O events | [coroutines_basic, coroutines_sync, coroutines_advanced](README.md#coroutines), [worker_pool, resource_pool, coroutine_timeout, coroutines_sleep](README.md#queues-resources-and-deadlines) |
+| `co.h` | Launch and synchronize coroutines, reuse resources, and handle timers and I/O events | [coroutines_basic, coroutines_sync, coroutines_advanced](README.md#coroutines), [worker_pool, resource_pool, coroutine_timeout, coroutines_sleep](README.md#queues-resources-and-deadlines), [coroutines_scale](README.md#coroutine-load), [unitest_async](README.md#test-coroutine-results) |
 | `def.h` | Identify platform and architecture and use coost integer aliases | [system_info](README.md#system-and-low-level-utilities) |
 | `defer.h` | Clean up resources on scope exit | [files_and_paths](README.md#system-and-low-level-utilities), [fs_deep_dive](README.md#system-and-low-level-utilities) |
 | `dtoa.h` | Format floating-point values | [strings_and_numbers](README.md#strings-and-json) |
@@ -40,7 +40,7 @@ See [selected operations](#selected-operations) for individual checks, limits an
 | `tcp.h` | Run a coroutine-based TCP client and echo server | [tcp_echo](README.md#loopback-sockets) |
 | `thread.h` | Coordinate OS threads with a synchronization event | [threads_and_atomics](README.md#threads-and-scheduled-jobs) |
 | `time.h` | Measure elapsed time and format calendar time | [coroutines_sleep](README.md#queues-resources-and-deadlines), [timers_and_jobs](README.md#threads-and-scheduled-jobs), [system_info](README.md#system-and-low-level-utilities) |
-| `unitest.h` | Select test groups and observe a failed expectation in the exit status | [unitest_example](README.md#unit-tests) |
+| `unitest.h` | Select test groups and observe a failed expectation in the exit status | [unitest_example](README.md#unit-tests), [unitest_async](README.md#test-coroutine-results) |
 
 The [rpc_generated and json_struct examples](README.md#rpc-and-generated-data-types) use `gen` to turn a coost `.proto` file into a service interface and a JSON data type.
 
@@ -134,6 +134,15 @@ The header index records where each header is used. The tables below describe a 
 | [resource_pool](examples/resource_pool.cc) — `co::pool`, `co::pool_guard` | `sched-1`, `sched-2` | A cache with capacity one and a destroy callback accepts two simultaneous checkouts. Verify scheduler ownership, reuse, release of excess returns and destruction of cached items at scope exit. | Observed |
 | [coroutine_timeout](examples/coroutine_timeout.cc) — timed `co::event::wait` | `sched-1`, `sched-2` | The early wait succeeds. The late wait returns false before the worker is released. Both workers publish 42 and complete. | Example |
 | [coroutines_sleep](examples/coroutines_sleep.cc) — `co::sleep`, `time::sleep` | `default` | A peer runs during coroutine sleep and after thread sleep on one Windows scheduler. Compare event order only. | Observed |
+
+### Asynchronous tests and load
+
+| Operation | Runner case | Checked result and limit | Status |
+| --- | --- | --- | --- |
+| [unitest_async](examples/unitest_async.cc) — `go`, `co::wait_group`, `EXPECT_EQ` | `default`, `failure` | Only the test context checks the four result slots and total. The deliberate `wrong_total` mismatch reports 30 vs 31 and exits with 1. | Example |
+| [coroutines_scale](examples/coroutines_scale.cc) — `co::atomic_inc`, `co::event` | `default`, `scale-20000` | Both counters must equal the batch size (256 regular, 20,000 long). Release all workers together. The 15-second deadline is an application choice. | Example |
+| [coroutines_scale](examples/coroutines_scale.cc) — count validation | `zero`, `oversized` | Reject 0 and 20,001 with exit 2 before scheduling work. | Example |
+| [benchmark_example](examples/benchmark_example.cc) — `BM_sub_group_begin`, `BM_use` | `default` | Verify equal strings and match counts before timing. Require both pairs of rows without comparing speeds. | Example |
 
 ### Independent checks in coost-docs
 

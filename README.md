@@ -3,7 +3,7 @@
 [![Verify examples](https://github.com/aqpanaciy/coost-examples/actions/workflows/verify.yml/badge.svg?branch=main)](https://github.com/aqpanaciy/coost-examples/actions/workflows/verify.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-Learn [coost](https://github.com/idealvin/coost) with 35 runnable C++17 examples. Build them with xmake on Windows using MinGW-w64 or MSVC.
+Learn [coost](https://github.com/idealvin/coost) with 37 runnable C++17 examples. Build them with xmake on Windows using MinGW-w64 or MSVC.
 
 - [Run your first example](#build-and-run) or [verify all examples](#verify-all-examples).
 - [Browse the examples](#examples) or [find an example by public header](API-COVERAGE.md).
@@ -40,7 +40,7 @@ xmake build hello_coost
 xmake run hello_coost
 ```
 
-Expect `Hello, coost!`. Build all 35 examples and run both consumers of the generated header with the following commands.
+Expect `Hello, coost!`. Build all 37 examples and run both consumers of the generated header with the following commands.
 
 ```powershell
 xmake build
@@ -61,9 +61,16 @@ pwsh -NoProfile -File scripts/verify.ps1 -Toolchain mingw
 pwsh -NoProfile -File scripts/verify.ps1 -Toolchain msvc
 ```
 
-Each invocation checks the coost revision and working tree, configures an isolated xmake build under `build/verify/<toolchain>/` and runs 75 scenarios across 35 targets. The runner compares output and exit codes, including the invalid flag, intentional unit test failure and both crash reports. Each process has a 30-second limit. Each crash launcher gets 40 seconds to check its child and report. Network scenarios run twice, with a check that each port can be bound before and after each run.
+Each invocation checks the coost revision and working tree, configures an isolated xmake build under `build/verify/<toolchain>/` and runs the regular group of 80 scenarios across all 37 targets. Explicitly passing `-Group regular` has the same effect. The runner compares output and exit codes, including the invalid flag, intentional unit test failure and both crash reports. Each process has a 30-second limit. Each crash launcher gets 40 seconds to check its child and report. Network scenarios run twice, with a check that each port can be bound before and after each run.
 
-The script prints the run directory under `build/verify/<toolchain>/reports/`. Inspect `summary.json` for the compiler, revision, scenario results and failure reasons. The same directory contains build logs, console output and crash reports. A Windows error of 1314 or 50 can skip the optional symbolic link check. Any unexpected failure returns a nonzero exit code.
+Run the long group separately to build only [coroutines_scale](#coroutine-load) and its dependencies and check 20,000 coroutines. The default GitHub Actions jobs run the regular group.
+
+```powershell
+pwsh -NoProfile -File scripts/verify.ps1 -Toolchain mingw -Group long
+pwsh -NoProfile -File scripts/verify.ps1 -Toolchain msvc -Group long
+```
+
+The script prints the run directory under `build/verify/<toolchain>/reports/`. Inspect `summary.json` for the compiler, revision, group, target count, scenario results and failure reasons. The `selected` count includes `pass`, `skip` and `fail`. A group with no scenarios fails verification. The same directory contains build logs, console output and crash reports. A Windows error of 1314 or 50 can skip the optional symbolic link check. Any unexpected failure returns a nonzero exit code.
 
 ### GitHub Actions
 
@@ -94,6 +101,7 @@ Select a target name to open its source. The sections below the table show how t
 | [`resource_pool`](examples/resource_pool.cc) | Return resources with guards and reuse them on the same scheduler | Checks cache capacity and counts all releases |
 | [`coroutine_timeout`](examples/coroutine_timeout.cc) | Share a result across a timed wait | Verifies that a late worker still finishes after the wait expires |
 | [`coroutines_sleep`](examples/coroutines_sleep.cc) | Compare coroutine and thread sleep on one scheduler | Checks when a peer runs relative to the sleeper |
+| [`coroutines_scale`](examples/coroutines_scale.cc) | Start a configurable batch of coroutines and release them together | Checks both counters against the requested count within a shared deadline |
 | [`threads_and_atomics`](examples/threads_and_atomics.cc) | Thread IDs, a manual-reset event, atomic increments, and compare-and-swap | Four joined workers process 4,000 items and elect one winner |
 | [`timers_and_jobs`](examples/timers_and_jobs.cc) | Elapsed time, formatted local time, and scheduled callbacks | Verifies one-shot and periodic jobs or both calendar callbacks |
 | [`socket_tcp`](examples/socket_tcp.cc) | TCP framing with a network-order length | Reassembles 14 bytes, checks an idle timeout and observes EOF |
@@ -110,7 +118,8 @@ Select a target name to open its source. The sections below the table show how t
 | [`hash_streaming`](examples/hash_streaming.cc) | Incremental MD5 and SHA-256 with six chunk sizes | Compares raw bytes and hex with one-shot digests and known vectors, then checks Base64 |
 | [`random_values`](examples/random_values.cc) | Bounded numbers, character generation and explicit seeds | Checks 1,000 rolls and two character sets or replays two seeded sequences |
 | [`unitest_example`](examples/unitest_example.cc) | Test groups, named cases and expectations | Passes by default and returns 1 for the intentional failure |
-| [`benchmark_example`](examples/benchmark_example.cc) | Appending with and without reserving space | Reports two rows of timing results |
+| [`unitest_async`](examples/unitest_async.cc) | Wait for coroutine results before making assertions | Checks four squares and their sum, with an optional named failure |
+| [`benchmark_example`](examples/benchmark_example.cc) | String construction and character counting | Reports two comparisons with separate baselines |
 | [`json_service`](examples/json_service.cc) | Configuration, CLI flags, JSON, logging, coroutines and RPC | Checks a greeting and a validation error, then stops |
 
 For developer tools, see [unit tests](#unit-tests), the [string benchmark](#string-benchmark) and [code generation](#rpc-and-generated-data-types).
@@ -265,6 +274,18 @@ The verification script checks the reported scheduler count. Use a machine with 
 - `coroutine_timeout` lets the early worker publish 42 before the deadline. The late worker waits until the caller has timed out and dropped its reference. Expect `early ready=true observed=42` and `late ready=false observed=0`, both with `worker_result=42`. The worker retains shared ownership, and the main thread waits for both coroutines.
 - `coroutines_sleep` selects one scheduler. During `co::sleep` the peer can run, giving `start peer end`. On Windows, `time::sleep` blocks that scheduler thread, giving `start end peer`. Elapsed milliseconds are illustrative. Requesting multiple schedulers for this comparison exits with status 2.
 
+#### Coroutine load
+
+```powershell
+xmake build coroutines_scale
+xmake run coroutines_scale
+xmake run coroutines_scale --count=20000
+```
+
+The default batch contains 256 coroutines. Each increments an atomic start counter and waits on a shared manual-reset event. After all have started, the main thread releases the batch and waits for the last completion. Both waits share a 15-second budget starting before submission. A missed deadline prints the phase and returns 1. Counts outside 1 through 20,000 return 2.
+
+The long run should print `coroutines=20000 started=20000 completed=20000`. Scheduler count and elapsed time vary. The check measures completion of the batch and imposes no throughput target.
+
 ### Threads and scheduled jobs
 
 ```powershell
@@ -370,6 +391,17 @@ $LASTEXITCODE
 
 The `wrong_extension` case deliberately expects `.txt` for `job.json`. The report shows the source line and the two values. The executable returns the result of `co::run_unitests()`, which is 1 for this single failed expectation.
 
+#### Test coroutine results
+
+```powershell
+xmake build unitest_async
+xmake run unitest_async
+.\build\mingw\x86_64\release\unitest_async.exe --demo_failure
+$LASTEXITCODE
+```
+
+Four coroutines write separate result slots. The test waits for all four before calling `EXPECT_EQ` in the test context. The normal run checks 1, 4, 9 and 16 in input order and prints `All tests passed!`. The last invocation intentionally expects 31 instead of 30 in `wrong_total`. Look for `failed: 30 vs 31` and exit code 1.
+
 ### String benchmark
 
 ```powershell
@@ -380,7 +412,9 @@ xmake run benchmark_example --string_build --parts=128
 
 `--string_build` selects the benchmark group. Each iteration constructs a new string from `--parts` copies of `abcd` (default 32, range 1 to 1024). Both variants must produce the same bytes before timing starts. The second variant reserves the full size before appending.
 
-Look for `append` and `reserve_then_append`. The columns show average nanoseconds per iteration (`ns/iter`), estimated iterations per second (`iters/s`) and baseline time divided by the current time (`speedup`). A ratio above 1 means the second variant ran faster in this run. There is no performance threshold.
+The second comparison counts occurrences of `b` in one prebuilt string. A byte scan and repeated calls to `find` must each report exactly one match per part before any measurement starts. Expect `verified matches=32` with default arguments.
+
+Compare `append` with `reserve_then_append`, then `scan_bytes` with `find_each`. The `BM_sub_group_begin` marker resets the baseline for the second pair. The columns show average nanoseconds per iteration (`ns/iter`), estimated iterations per second (`iters/s`) and baseline time divided by the current time (`speedup`). A ratio above 1 means the second variant in that pair ran faster in this run. There is no performance threshold.
 
 ### JSON service
 

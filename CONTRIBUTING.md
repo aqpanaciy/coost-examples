@@ -8,7 +8,7 @@ Start with the [build instructions](README.md#build-and-run) and check the [API 
 2. Check the result in the program, including in Release builds. Print a stable success message and return zero on success. Return a nonzero code with a diagnostic on unexpected failure. For network examples, use loopback, bound the wait time and stop both endpoints before exiting.
 3. Add a row to the [README table](README.md#examples) linking to the source. Document the build and run commands, arguments, expected output and exit status. Mention required ports, privileges, cleanup and any intentional failure. Update the example and scenario counts where applicable.
 4. Update [API-COVERAGE.md](API-COVERAGE.md). Link each relevant header to the README section with the run commands. Extend an existing row when the header is already listed.
-5. Add a case to `Invoke-Suite` in [scripts/verify.ps1](scripts/verify.ps1). Use stable output fragments instead of timestamps, thread IDs or benchmark timings. The runner starts each program in a temporary working directory containing a copy of `examples/data`.
+5. Add a regular case to `Invoke-Suite` in [scripts/verify.ps1](scripts/verify.ps1). Use stable output fragments instead of timestamps, thread IDs or benchmark timings. The runner starts each program in a temporary working directory containing a copy of `examples/data`.
 
 For example, the greeting check uses the default exit code of zero.
 
@@ -22,6 +22,8 @@ Give additional cases unique names with `-Case`. For an expected error, check th
 Invoke-Example unitest_example 'wrong_extension' -Case failure -Arguments @('--paths', '--demo_failure') -ExitCode 1
 ```
 
+Keep a small regular case for every target. Register additional load cases in `Invoke-LongSuite` and include their targets in the long build step. Only the regular group checks coverage of every source in `examples/*.cc`. Both groups must select at least one scenario.
+
 ## Verify the change
 
 Run the affected example from the repository root with MinGW-w64. For a new target or a change to shared tooling, run both suites in sequence so they can reuse the same ports.
@@ -29,6 +31,8 @@ Run the affected example from the repository root with MinGW-w64. For a new targ
 ```powershell
 pwsh -NoProfile -File scripts/verify.ps1 -Toolchain mingw
 pwsh -NoProfile -File scripts/verify.ps1 -Toolchain msvc
+pwsh -NoProfile -File scripts/verify.ps1 -Toolchain mingw -Group long
+pwsh -NoProfile -File scripts/verify.ps1 -Toolchain msvc -Group long
 git diff --check
 ```
 
