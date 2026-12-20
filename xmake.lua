@@ -80,7 +80,8 @@ local examples = {
     "unitest_example",
     "unitest_async",
     "benchmark_example",
-    "json_service"
+    "json_service",
+    "metrics_service"
 }
 
 for _, example in ipairs(examples) do

@@ -31,7 +31,7 @@ See [selected operations](#selected-operations) for individual checks, limits an
 | `path.h` | Join, normalize, and inspect paths | [files_and_paths](README.md#system-and-low-level-utilities), [fs_deep_dive](README.md#system-and-low-level-utilities), [checksum_manifest](README.md#generate-and-check-a-manifest) |
 | `print.h` | Print with `co::println`, including from two threads | [hello_coost](README.md#build-and-run), [flags_config](README.md#cli-and-configuration) |
 | `rand.h` | Generate bounded values and strings, and replay seeded sequences | [random_values](README.md#system-and-low-level-utilities) |
-| `rpc.h` | Register a service and exchange JSON requests and responses | [rpc_manual, rpc_generated, rpc_multi_service, rpc_timeout](README.md#rpc-and-generated-data-types) |
+| `rpc.h` | Register a service and exchange JSON requests and responses | [rpc_manual, rpc_generated, rpc_multi_service, rpc_timeout](README.md#rpc-and-generated-data-types), [metrics_service](README.md#metrics-service) |
 | `sha256.h` | Compare a SHA-256 digest against a known test vector | [encoding_and_hashes](README.md#system-and-low-level-utilities), [hash_streaming](README.md#system-and-low-level-utilities), [checksum_manifest](README.md#generate-and-check-a-manifest) |
 | `sock.h` | Exchange loopback messages over low-level TCP and UDP sockets | [socket_tcp, udp_echo, binary_protocol, retry_backoff](README.md#loopback-sockets) |
 | `stl.h` | Count list items with a hash map and look up frequencies in sorted key order | [memory_and_containers](README.md#system-and-low-level-utilities) |
@@ -44,7 +44,7 @@ See [selected operations](#selected-operations) for individual checks, limits an
 
 The [rpc_generated and json_struct examples](README.md#rpc-and-generated-data-types) use `gen` to turn a coost `.proto` file into a service interface and a JSON data type.
 
-The [JSON service](README.md#json-service) combines `flag.h`, `co.h`, `json.h`, `log.h` and `rpc.h` in one loopback exchange.
+The [JSON service](README.md#json-service) combines `flag.h`, `co.h`, `json.h`, `log.h` and `rpc.h` in one loopback exchange. The [metrics service](README.md#metrics-service) also uses `fs.h` to persist snapshots and `co::event` to coordinate publication and shutdown across RPC clients.
 
 ## Selected operations
 
@@ -156,6 +156,7 @@ The runner adds `-1` and `-2` to the case names below. Both passes check that th
 | [binary_protocol](examples/binary_protocol.cc) — `hton16`, `hton32`, `ntoh16`, `ntoh32`, `recvn`, `recv` | `frames` | Compare the valid header with fixed wire bytes. Read a binary body in chunks and distinguish unsupported version, type, premature EOF and length above 1 KiB. | Example |
 | [rpc_multi_service](examples/rpc_multi_service.cc) — `add_service`, `call` | `services` | Three clients get matching service names and IDs, pong and an unknown-method error. Only six application calls reach the counter. | Example |
 | [rpc_timeout](examples/rpc_timeout.cc) — `call`, `co::timeout`, `log::set_write_cb` | `timeout` | A receive timeout preserves the sentinel and logs an error. Verify recovery with the same client before and after the delayed handler finishes. The drain check depends on the pinned TCP log format. | Observed |
+| [metrics_service](examples/metrics_service.cc) — `rpc_server::stop`, `co::event`, `log::close` | `idle`, `active` | Reject new submissions on an open connection and finish an admitted request before the final snapshot. Check the saved counts and log after an invalid limit update. The admission policy belongs to the example. | Example |
 
 ### Console utilities
 

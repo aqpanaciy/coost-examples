@@ -103,6 +103,12 @@ function Invoke-Example {
                 if (!$saved.Contains($part)) { throw "Missing content in ${OutputFile}: $part" }
             }
         }
+        if ($Target -eq 'metrics_service') {
+            $log = Get-Content -LiteralPath "$work/build/metrics-$Case/metrics_service.log" -Raw
+            if (!$log.Contains('Invalid limit, keeping 21') -or
+                !$log.Contains('Metrics snapshot {"accepted":2,"rejected":2,"sum":22,"limit":21,"final":false}') -or
+                !$log.Contains("Metrics snapshot $saved")) { throw 'Incomplete metrics log' }
+        }
         $texts = @($output.Replace("`r`n", "`n"))
         if ($LogFile) { $texts += Get-Content "$work/$LogFile" -Raw }
         foreach ($value in $texts) {
@@ -271,6 +277,20 @@ function Invoke-Suite {
         Invoke-Example tcp_echo '127.0.0.1 clients=3 requests_per_client=3 verified=true' -Port 24603 -Case "ipv4-$round"
         Invoke-Example tcp_echo '::1 clients=3 requests_per_client=3 verified=true' -Port 24613 -Case "ipv6-$round" -Arguments @('--ipv6', '--port=24613')
         Invoke-Example rpc_manual @('"reply":"hello"', 'api not found', 'after shutdown="unchanged"') -Port 24604 -Case "rpc-$round"
+        foreach ($mode in 'idle', 'active') {
+            $params = @('examples/data/metrics.conf', "--log_dir=build/metrics-$mode-$round")
+            $active = $mode -eq 'active'
+            if ($active) { $params += '--active' }
+            $state = $active.ToString().ToLowerInvariant()
+            $snapshot = if ($active) {
+                '{"accepted":3,"rejected":2,"sum":23,"limit":21,"final":true}'
+            } else {
+                '{"accepted":2,"rejected":2,"sum":22,"limit":21,"final":true}'
+            }
+            Invoke-Example metrics_service @('invalid update preserved limit=true', 'periodic snapshot verified=true',
+                "entered=$state refused=true delivered=$state final snapshot verified=true", 'metrics service verified=true') `
+                -Case "$mode-$round" -Port 24614 -Arguments $params -OutputFile 'build/metrics.json' -FileExpect $snapshot
+        }
         Invoke-Example rpc_generated 'Hello, Ada #7' -Port 24605 -Case "rpc-$round"
         Invoke-Example json_service @('loopback port=24606', 'Hello, Ada', 'name must be a nonempty string',
             'service stopped, verified=true') -Port 24606 -Case "service-$round"

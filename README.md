@@ -3,7 +3,7 @@
 [![Verify examples](https://github.com/aqpanaciy/coost-examples/actions/workflows/verify.yml/badge.svg?branch=main)](https://github.com/aqpanaciy/coost-examples/actions/workflows/verify.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-Learn [coost](https://github.com/idealvin/coost) with 46 runnable C++17 examples. Build them with xmake on Windows using MinGW-w64 or MSVC.
+Learn [coost](https://github.com/idealvin/coost) with 47 runnable C++17 examples. Build them with xmake on Windows using MinGW-w64 or MSVC.
 
 - [Run your first example](#build-and-run) or [verify all examples](#verify-all-examples).
 - [Browse the examples](#examples) or [find an example by public header](API-COVERAGE.md).
@@ -15,7 +15,7 @@ For a Russian-language guide and API reference, visit [coost-docs](https://githu
 
 Tested on Windows x64 in Release mode with C++17, MinGW-w64 GCC 16.2.0, xmake 3.1.2, PowerShell 7.7.0 and Git for Windows 2.56.1. Put `git`, `xmake` and the intended MinGW-w64 `g++` on `PATH`.
 
-The network examples use loopback. For the regular suite, keep TCP ports 24601, 24603–24611, 24613 and 24616 and UDP ports 24602 and 24612 free. The IPv6 cases require `::1`. When running individual examples, select another free port with `--port`. The optional [symbolic link check](#system-and-low-level-utilities) requires permission to create links and reports a skip if Windows denies it.
+The network examples use loopback. For the regular suite, keep TCP ports 24601, 24603–24611, 24613, 24614 and 24616 and UDP ports 24602 and 24612 free. The IPv6 cases require `::1`. When running individual examples, select another free port with `--port`. The optional [symbolic link check](#system-and-low-level-utilities) requires permission to create links and reports a skip if Windows denies it.
 
 ## Build and run
 
@@ -40,7 +40,7 @@ xmake build hello_coost
 xmake run hello_coost
 ```
 
-Expect `Hello, coost!`. Build all 46 examples and run both consumers of the generated header with the following commands.
+Expect `Hello, coost!`. Build all 47 examples and run both consumers of the generated header with the following commands.
 
 ```powershell
 xmake build
@@ -61,7 +61,7 @@ pwsh -NoProfile -File scripts/verify.ps1 -Toolchain mingw
 pwsh -NoProfile -File scripts/verify.ps1 -Toolchain msvc
 ```
 
-Each invocation checks the coost revision and working tree, configures an isolated xmake build under `build/verify/<toolchain>/` and runs the regular group of 112 scenarios across all 46 targets. Explicitly passing `-Group regular` has the same effect. The runner compares output and exit codes, including the invalid flag, intentional unit test failure and both crash reports. Each process has a 30-second limit. Each crash launcher gets 40 seconds to check its child and report. Network scenarios run twice, with a check that each port can be bound before and after each run.
+Each invocation checks the coost revision and working tree, configures an isolated xmake build under `build/verify/<toolchain>/` and runs the regular group of 116 scenarios across all 47 targets. Explicitly passing `-Group regular` has the same effect. The runner compares output and exit codes, including the invalid flag, intentional unit test failure and both crash reports. Each process has a 30-second limit. Each crash launcher gets 40 seconds to check its child and report. Network scenarios run twice, with a check that each port can be bound before and after each run.
 
 Run the long group separately to build only [coroutines_scale](#coroutine-load) and its dependencies and check 20,000 coroutines. The default GitHub Actions jobs run the regular group.
 
@@ -130,6 +130,7 @@ Select a target name to open its source. The sections below the table show how t
 | [`unitest_async`](examples/unitest_async.cc) | Wait for coroutine results before making assertions | Checks four squares and their sum, with an optional named failure |
 | [`benchmark_example`](examples/benchmark_example.cc) | String construction and character counting | Reports two comparisons with separate baselines |
 | [`json_service`](examples/json_service.cc) | Configuration, CLI flags, JSON, logging, coroutines and RPC | Checks a greeting and a validation error, then stops |
+| [`metrics_service`](examples/metrics_service.cc) | RPC validation, periodic JSON snapshots and graceful shutdown | Verifies idle shutdown or drains an active request with `--active` |
 
 For developer tools, see [unit tests](#unit-tests), the [string benchmark](#string-benchmark) and [code generation](#rpc-and-generated-data-types).
 
@@ -539,6 +540,29 @@ service stopped, verified=true
 ```
 
 The second request supplies a number as the name. The handler returns a JSON error and logs a warning. The client closes its connection, the server stops and the program flushes the logs. The exchange uses the same 15-second deadline as the [loopback examples](#loopback-sockets).
+
+### Metrics service
+
+Run the server, clients and snapshot publisher together on TCP 24614. Both commands stop automatically.
+
+```powershell
+xmake build metrics_service
+xmake run metrics_service examples/data/metrics.conf
+xmake run metrics_service examples/data/metrics.conf --active
+```
+
+[metrics.conf](examples/data/metrics.conf) sets the port, initial sample limit (20), publication interval (40 ms) and log directory. Override settings with flags such as `--port=24615`. The initial limit must be 1..999 and the interval 10..500 ms.
+
+A control client raises the limit to 21 through `Metrics.configure`, then tries 0 and checks that 21 still applies. Two concurrent clients submit 1, 21, a string and 22 to `Metrics.submit`. Only integers from 0 through the current limit count toward the sum. The example reads a periodic snapshot after both clients finish. It checks the following results with the supplied configuration.
+
+| Snapshot | Accepted | Rejected | Sum |
+| --- | ---: | ---: | ---: |
+| Periodic or idle shutdown | 2 | 2 | 22 |
+| Shutdown with `--active` | 3 | 2 | 23 |
+
+With `--active`, another client submits 1. The handler signals entry and waits for permission to finish. Both modes close admission and stop the listener. An existing connection must receive `stopping` for a new submission, which does not count as a validation error. The active client must still receive its reply. The service then stops the publisher, writes and reads back the final snapshot, and closes the log.
+
+Look for `metrics service verified=true`, `"final":true` in `build/metrics.json` and snapshot records in `build/network-logs/metrics_service.log`. Each publication overwrites the same file. Run one instance per working directory. This example uses a single scheduler and reads after a completed write. It does not provide atomic file replacement for external readers. Shutdown handshakes have two-second timeouts within the 15-second loopback deadline.
 
 ## Contributing
 
