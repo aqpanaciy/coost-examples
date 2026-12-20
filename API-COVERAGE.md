@@ -17,25 +17,25 @@ See [selected operations](#selected-operations) for individual checks, limits an
 | `closure.h` | Bind arguments and show reusable and one-shot callbacks | [coroutines_basic](README.md#coroutines) |
 | `co.h` | Launch and synchronize coroutines, reuse resources, and handle timers and I/O events | [coroutines_basic, coroutines_sync, coroutines_advanced](README.md#coroutines) |
 | `def.h` | Identify platform and architecture and use coost integer aliases | [system_info](README.md#system-and-low-level-utilities) |
-| `defer.h` | Clean up resources on scope exit | [files_and_paths](README.md#system-and-low-level-utilities) |
+| `defer.h` | Clean up resources on scope exit | [files_and_paths](README.md#system-and-low-level-utilities), [fs_deep_dive](README.md#system-and-low-level-utilities) |
 | `dtoa.h` | Format floating-point values | [strings_and_numbers](README.md#strings-and-json) |
 | `error.h` | Retrieve an error code and print its message | [logging](README.md#logging-and-crash-diagnostics) |
 | `flag.h` | Parse typed flags, inspect callbacks and help, and override a configuration file | [flags_config](README.md#cli-and-configuration) |
-| `fs.h` | Create, inspect, move, and remove temporary files and directories | [files_and_paths](README.md#system-and-low-level-utilities) |
-| `json.h` | Parse, construct, update, and serialize nested JSON | [json_roundtrip](README.md#strings-and-json) |
+| `fs.h` | Create, inspect, move, and remove temporary files and directories | [files_and_paths](README.md#system-and-low-level-utilities), [fs_deep_dive](README.md#system-and-low-level-utilities) |
+| `json.h` | Parse, construct, update, and serialize nested JSON | [json_roundtrip](README.md#strings-and-json), [json_inspect](README.md#strings-and-json) |
 | `log.h` | Configure log levels and output, then capture a crash report | [logging and crash_report](README.md#logging-and-crash-diagnostics) |
 | `md5.h` | Compare an MD5 digest against a known test vector | [encoding_and_hashes](README.md#system-and-low-level-utilities) |
 | `mem.h` | Allocate aligned memory and manage object lifetime with coost pointers | [memory_and_containers](README.md#system-and-low-level-utilities) |
 | `murmur_hash.h` | Hash known inputs and compare against expected values | [encoding_and_hashes](README.md#system-and-low-level-utilities) |
 | `os.h` | Inspect process information, executable paths, and environment variables | [system_info](README.md#system-and-low-level-utilities) |
-| `path.h` | Join, normalize, and inspect paths | [files_and_paths](README.md#system-and-low-level-utilities) |
+| `path.h` | Join, normalize, and inspect paths | [files_and_paths](README.md#system-and-low-level-utilities), [fs_deep_dive](README.md#system-and-low-level-utilities) |
 | `print.h` | Print with `co::println`, including from two threads | [hello_coost](README.md#build-and-run), [flags_config](README.md#cli-and-configuration) |
 | `rand.h` | Generate bounded values and strings, and replay seeded sequences | [random_values](README.md#system-and-low-level-utilities) |
 | `rpc.h` | Register a service and exchange JSON requests and responses | [rpc_manual, rpc_generated](README.md#rpc-and-generated-data-types) |
 | `sha256.h` | Compare a SHA-256 digest against a known test vector | [encoding_and_hashes](README.md#system-and-low-level-utilities) |
 | `sock.h` | Exchange loopback messages over low-level TCP and UDP sockets | [socket_tcp, udp_echo](README.md#loopback-sockets) |
 | `stl.h` | Count list items with a hash map and look up frequencies in sorted key order | [memory_and_containers](README.md#system-and-low-level-utilities) |
-| `string.h` | Modify strings, search substrings, and convert numbers | [strings_and_numbers](README.md#strings-and-json) |
+| `string.h` | Modify strings, search substrings, and convert numbers | [strings_and_numbers](README.md#strings-and-json), [text_parsing](README.md#strings-and-json) |
 | `tasked.h` | Run one-shot and recurring tasks and stop their scheduler | [timers_and_jobs](README.md#threads-and-scheduled-jobs) |
 | `tcp.h` | Run a coroutine-based TCP client and echo server | [tcp_echo](README.md#loopback-sockets) |
 | `thread.h` | Coordinate OS threads with a synchronization event | [threads_and_atomics](README.md#threads-and-scheduled-jobs) |
@@ -80,6 +80,30 @@ The header index records where each header is used. The tables below describe a 
 | `co::list`, `co::set`, `co::hash_map` | `stl` | Four list entries yield three sorted keys with counts 1, 1, 2. Hash iteration order is irrelevant. | Contract |
 | `std::vector` with `co::stl_allocator` | `stl` | Three elements are constructed after reserving capacity. One is destroyed by `pop_back` and two at scope exit. | Contract |
 | `co::make_unique`, `co::make_shared` | `default` | The shared object survives the first release. Three objects are destroyed across manual, unique and shared ownership. No custom deleter is assumed. | Example |
+
+### [text_parsing](examples/text_parsing.cc)
+
+| Operation | Runner case | Checked result and limit | Status |
+| --- | --- | --- | --- |
+| `trim`, `match`, `remove_prefix`, `remove_suffix`, `co::split` | `default`, `pattern`, `empty` | Match the wrapper before removing it. Two splits preserve the comma in the label. This record requires three nonempty fields. | Example |
+| `co::stoi`, `co::stob` | `zero`, `number`, `boolean` | Check the error flag for each conversion. Zero and false are valid, while invalid fields produce distinct diagnostics and exit 2. | Example |
+| `escape`, `unescape`, `co::ptoh` | `default` | Restore a newline, quotes and a backslash. Check a 0x prefix and hexadecimal digits without assuming an address. | Observed |
+
+### [json_inspect](examples/json_inspect.cc)
+
+| Operation | Runner case | Checked result and limit | Status |
+| --- | --- | --- | --- |
+| Iteration, `get`, `str`, `pretty`, `parse_from` | `default`, `malformed` | Compare typed fields and ordered IDs after both round-trips. An incomplete object produces exit 2. Object key order is irrelevant. | Example |
+| `dbg` | `default` | A 512-byte ASCII string is complete. At 513 bytes the preview contains 32 bytes and three dots. The exact preview format is revision-specific. | Observed |
+| `remove`, `erase` | `default` | At index 1, replacing with the last element yields [1,4,3], while shifting yields [1,3,4]. | Observed |
+
+### [fs_deep_dive](examples/fs_deep_dive.cc)
+
+| Operation | Runner case | Checked result and limit | Status |
+| --- | --- | --- | --- |
+| `fs::file::open`, `seek`, `read`, `write` | `default` | Truncate (w), append (a), read (r), overwrite in place (m), then read and write (+). Check a slice and the full six bytes after reopening. | Contract |
+| `fs::dir` iterator and `all()` | `default` | Sort two independent listings and compare both with the expected two names. Enumeration order is unspecified. | Example |
+| `fs::mv`, `path::split`, `dir`, `ext`, `fs::rm` | `default`, `missing` | Check the renamed path and confirm the old name is gone. Recursive cleanup runs on success and on the deliberate open error. | Example |
 
 ### Independent checks in coost-docs
 

@@ -3,7 +3,7 @@
 [![Verify examples](https://github.com/aqpanaciy/coost-examples/actions/workflows/verify.yml/badge.svg?branch=main)](https://github.com/aqpanaciy/coost-examples/actions/workflows/verify.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-Learn [coost](https://github.com/idealvin/coost) with 25 runnable C++17 examples. Build them with xmake on Windows using MinGW-w64 or MSVC.
+Learn [coost](https://github.com/idealvin/coost) with 28 runnable C++17 examples. Build them with xmake on Windows using MinGW-w64 or MSVC.
 
 - [Run your first example](#build-and-run) or [verify all examples](#verify-all-examples).
 - [Browse the examples](#examples) or [find an example by public header](API-COVERAGE.md).
@@ -40,7 +40,7 @@ xmake build hello_coost
 xmake run hello_coost
 ```
 
-Expect `Hello, coost!`. Build all 25 examples and run both consumers of the generated header with the following commands.
+Expect `Hello, coost!`. Build all 28 examples and run both consumers of the generated header with the following commands.
 
 ```powershell
 xmake build
@@ -61,7 +61,7 @@ pwsh -NoProfile -File scripts/verify.ps1 -Toolchain mingw
 pwsh -NoProfile -File scripts/verify.ps1 -Toolchain msvc
 ```
 
-Each invocation checks the coost revision and working tree, configures an isolated xmake build under `build/verify/<toolchain>/` and runs 53 scenarios across 25 targets. The runner compares output and exit codes, including the invalid flag, intentional unit test failure and both crash reports. Each process has a 30-second limit. Each crash launcher gets 40 seconds to check its child and report. Network scenarios run twice, with a check that each port can be bound before and after each run.
+Each invocation checks the coost revision and working tree, configures an isolated xmake build under `build/verify/<toolchain>/` and runs 63 scenarios across 28 targets. The runner compares output and exit codes, including the invalid flag, intentional unit test failure and both crash reports. Each process has a 30-second limit. Each crash launcher gets 40 seconds to check its child and report. Network scenarios run twice, with a check that each port can be bound before and after each run.
 
 The script prints the run directory under `build/verify/<toolchain>/reports/`. Inspect `summary.json` for the compiler, revision, scenario results and failure reasons. The same directory contains build logs, console output and crash reports. A Windows error of 1314 or 50 can skip the optional symbolic link check. Any unexpected failure returns a nonzero exit code.
 
@@ -80,7 +80,9 @@ Select a target name to open its source. The sections below the table show how t
 | [`hello_coost`](examples/hello_coost.cc) | Including `co/all.h`, linking `libco`, and calling `co::println` | Prints `Hello, coost!` and exits with status zero |
 | [`flags_config`](examples/flags_config.cc) | Typed flags, aliases, parse callbacks, config files and worker threads | Shows effective settings, arguments and the order of configuration overrides |
 | [`strings_and_numbers`](examples/strings_and_numbers.cc) | Search, replacement, splitting, self-append, binary strings, and numeric conversion | Prints the search results, converted values, and detected parse error |
+| [`text_parsing`](examples/text_parsing.cc) | Trim and validate a record, split fields, escape text and format a pointer | Preserves commas in the label and reports invalid fields |
 | [`json_roundtrip`](examples/json_roundtrip.cc) | Reading, validating, editing, and serializing JSON | Prints the updated object and verifies its fields after parsing it again |
+| [`json_inspect`](examples/json_inspect.cc) | Walk a typed object, inspect debug output and delete array elements | Checks two serializations and shows how deletion affects order |
 | [`logging`](examples/logging.cc) | Log levels, file and console output, and reporting an OS error | Writes `logging.log` and reports the system error if the requested file cannot be opened |
 | [`crash_report`](examples/crash_report.cc) | `runtime_assert`, `log::check`, and stack traces | The PowerShell launcher verifies both child failures and their `.fatal` reports |
 | [`coroutines_basic`](examples/coroutines_basic.cc) | Arguments, callbacks, sleep, scheduler IDs, and a wait group | Three squares sum to 28 over two passes |
@@ -95,6 +97,7 @@ Select a target name to open its source. The sections below the table show how t
 | [`rpc_generated`](examples/rpc_generated.cc) | Implementing a generated service interface | Receives `Hello, Ada #7` from the local service |
 | [`json_struct`](examples/json_struct.cc) | Generated JSON conversions | Preserves the name and number through a C++ structure |
 | [`files_and_paths`](examples/files_and_paths.cc) | Temporary files, paths and deferred cleanup | Verifies a binary read and removes the temporary directory |
+| [`fs_deep_dive`](examples/fs_deep_dive.cc) | File modes, seeking, directory enumeration and path components | Checks the saved bytes and removes the tree even on a failed read |
 | [`system_info`](examples/system_info.cc) | Process details, environment, signals and shell commands | Restores an environment variable, handles SIGTERM and prints a marker |
 | [`memory_and_containers`](examples/memory_and_containers.cc) | Allocation, ownership, intrusive lists and STL containers | Checks alignment, preserved bytes, frequency counts and object lifetimes |
 | [`encoding_and_hashes`](examples/encoding_and_hashes.cc) | Base64, hashes and network byte order | Checks known values and malformed padding |
@@ -146,6 +149,29 @@ xmake run json_roundtrip examples/data/job.json
 ```
 
 The strings example checks both self-append overloads, embedded null bytes, and numeric parsing. The JSON example defaults to `examples/data/job.json`, sets `enabled` to `true`, and adds an array at `metadata.tags`. To try error handling, pass a file containing malformed JSON, an object without `name`, or an object whose `name` or `retries` has the wrong type. Each case prints a diagnostic and exits with status 2.
+
+#### Parsing a record
+
+```powershell
+xmake build text_parsing
+xmake run text_parsing
+xmake run text_parsing " job[0,false,demo] "
+xmake run text_parsing "job[1,,demo]"
+```
+
+The default record prints `count=42 enabled=true label=alpha,beta`. The parser trims the whole record, matches `job[?*]` and splits at most twice. The second run shows why a zero or false result alone cannot signal a conversion error. Successful runs also check an escape round-trip and a hexadecimal pointer format without logging an address.
+
+The last command intentionally exits the example with status 2 and prints `Invalid record: expected three nonempty fields`. A mismatched wrapper, invalid integer or invalid boolean gives the same status with `expected job[...]`, `bad count` or `bad boolean` after the prefix.
+
+#### Inspecting JSON
+
+```powershell
+xmake build json_inspect
+xmake run json_inspect
+xmake run json_inspect --invalid
+```
+
+The example visits each member and checks the name, boolean flag and ordered IDs after parsing both compact and pretty output. A 512-byte ASCII value occupies 514 bytes with quotes in `dbg()`. At 513 bytes the pinned revision shows only the first 32 characters and three dots. Use `str()` for the complete data. Deleting index 1 from independent copies of `[1,2,3,4]` prints `remove=[1,4,3] erase=[1,3,4]`. The last command feeds an incomplete object to the parser, prints `Invalid JSON: incomplete object` and exits the example with status 2.
 
 ### Logging and crash diagnostics
 
@@ -237,6 +263,8 @@ xmake build -r generate_messages
 xmake build files_and_paths
 xmake run files_and_paths
 xmake run files_and_paths --symlink
+xmake build fs_deep_dive
+xmake run fs_deep_dive
 xmake build system_info
 xmake run system_info
 xmake build memory_and_containers
@@ -247,9 +275,11 @@ xmake run encoding_and_hashes
 xmake build random_values
 xmake run random_values
 xmake run random_values --seeded
+xmake run fs_deep_dive --missing
 ```
 
 - `files_and_paths` normalizes a path, writes three bytes including a zero, renames the file and prints its size and modification time. Look for `cleanup=true` after the deferred cleanup. The optional `--symlink` mode reads through a symbolic link. On Windows, missing privileges (1314) or unsupported links (50) produce an explicit `SKIP` and a successful exit. Only `symlink read verified` confirms the link worked.
+- `fs_deep_dive` truncates, appends, modifies and reads a file in a private temporary directory. Look for `partial=bXY`, `entries=drafts,saved.txt` and `saved.txt=abXYe!`. The optional `--missing` run tries the old path after renaming, prints `Cannot open drafts/note.txt` and exits with status 2. Both runs must print `cleanup=true`.
 - `system_info` prints local time, process details and paths. It changes `COOST_EXAMPLE_STAGE` within the example process, restores its value, handles a self-raised SIGTERM and restores the previous handler. Look for `coost-local-command` from the fixed shell command. On Windows, `os::system` does not report the command's exit code.
 - `memory_and_containers` grows a 64-byte-aligned allocation from 128 to 512 bytes and verifies the original bytes. It counts three destructors across manual, unique and shared ownership, checks a deque and map, and removes caller-owned nodes from a list. The final line, `static object destroyed`, appears during process teardown.
 - `memory_and_containers --stl` counts the list values 3, 1, 3, 2 in a hash map. A sorted set determines the lookup order. A vector using `co::stl_allocator` destroys one element on removal and two on scope exit. Expect `list=4 keys=3 counts=1,1,2 destroyed=3`.

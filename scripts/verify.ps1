@@ -137,6 +137,18 @@ function Invoke-Suite {
         'lifecycle', '--count=invalid')
     Invoke-Example flags_config -Case lifecycle-zero -Arguments @('lifecycle', '--count=0') -ExitCode 2 -Reject 'label=' -Expect @(
         'before=3 after=0', 'count must be positive')
+    Invoke-Example text_parsing @('count=42 enabled=true label=alpha,beta', 'escape round-trip and pointer format verified')
+    Invoke-Example text_parsing 'count=0 enabled=false label=demo' -Case zero -Arguments ' job[0,false,demo] '
+    Invoke-Example text_parsing 'Invalid record: expected job[...]' -Case pattern -Arguments 'task[1,true,x]' -ExitCode 2
+    Invoke-Example text_parsing 'Invalid record: expected three nonempty fields' -Case empty -Arguments 'job[1,,x]' -ExitCode 2
+    Invoke-Example text_parsing 'Invalid record: bad count' -Case number -Arguments 'job[oops,true,x]' -ExitCode 2
+    Invoke-Example text_parsing 'Invalid record: bad boolean' -Case boolean -Arguments 'job[1,maybe,x]' -ExitCode 2
+    Invoke-Example json_inspect @('compact and pretty verified', 'dbg(512) bytes=514',
+        'dbg(513)="xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx..."', 'remove=[1,4,3] erase=[1,3,4]')
+    Invoke-Example json_inspect 'Invalid JSON: incomplete object' -Case malformed -Arguments '--invalid' -ExitCode 2
+    Invoke-Example fs_deep_dive @('partial=bXY', 'entries=drafts,saved.txt', 'saved.txt=abXYe!', 'cleanup=true')
+    Invoke-Example fs_deep_dive @('Cannot open drafts/note.txt', 'cleanup=true') -Case missing -Arguments '--missing' -ExitCode 2
+
     Invoke-Example strings_and_numbers @('self-append: abcbc / abcbc', 'binary size=5', 'invalid input detected')
     Invoke-Example json_roundtrip @('"enabled":true', 'JSON round-trip verified')
     Set-Content "$work/invalid.json" '{'
