@@ -19,7 +19,7 @@ The network examples use loopback. For the regular suite, keep TCP ports 24601, 
 
 ## Build and run
 
-xmake builds `libco` and the code generator from a sibling checkout at `../coost`. The [pinned revision](scripts/coost.rev) of [aqpanaciy/coost](https://github.com/aqpanaciy/coost), a fork of [idealvin/coost](https://github.com/idealvin/coost), includes the IPv6 server shutdown fix needed by the TCP echo example and regression tests for that fix. It also includes the [JSON string comparison and escaping fix](https://github.com/aqpanaciy/coost/commit/0ee31c1245c2f50e2688f0f623693f71553ce4d3).
+xmake builds `libco` and the code generator from a sibling checkout at `../coost`. The [pinned revision](scripts/coost.rev) of [aqpanaciy/coost](https://github.com/aqpanaciy/coost), a fork of [idealvin/coost](https://github.com/idealvin/coost), includes the IPv6 server shutdown fix needed by the TCP echo example and regression tests for that fix. It also includes the [JSON string comparison and escaping fix](https://github.com/aqpanaciy/coost/commit/0ee31c1245c2f50e2688f0f623693f71553ce4d3), [empty substring search fix](https://github.com/aqpanaciy/coost/commit/ad332dd9e4c3bb874ee186a33f73a6b70d953aa0) and [unsigned overflow checks](https://github.com/aqpanaciy/coost/commit/dd7760f52268083d7bc876d22e754902f8e3460f).
 
 Start in the root of a fresh copy of `coost-examples` in PowerShell. If `../coost` already exists, skip the clone and checkout commands and run the verification script below. If verification fails, use a fresh workspace to preserve your existing checkout.
 
@@ -69,7 +69,7 @@ pwsh -NoProfile -File scripts/verify.ps1 -Toolchain mingw -CatalogOnly
 
 [The catalog check](scripts/check-catalog.ps1) runs after xmake configuration for both groups. It compares xmake targets with source names, the README table, [header index](API-COVERAGE.md) and registered scenarios. It checks local links, heading anchors and documented counts. The full run also compares the reported scenario IDs against the selected group.
 
-Each full invocation checks the coost revision and working tree, configures an isolated xmake build under `build/verify/<toolchain>/` and runs the regular group of 121 scenarios across all 47 targets. Explicitly passing `-Group regular` has the same effect. The runner compares output and exit codes, including the invalid flag, intentional unit test failure and both crash reports. Each process has a 30-second limit. Each crash launcher gets 40 seconds to check its child and report. Network scenarios run twice, with a check that each port can be bound before and after each run.
+Each full invocation checks the coost revision and working tree, configures an isolated xmake build under `build/verify/<toolchain>/` and runs the regular group of 126 scenarios across all 47 targets. Explicitly passing `-Group regular` has the same effect. The runner compares output and exit codes, including the invalid flag, intentional unit test failure and both crash reports. Each process has a 30-second limit. Each crash launcher gets 40 seconds to check its child and report. Network scenarios run twice, with a check that each port can be bound before and after each run.
 
 Long scenarios: 1. Run this group separately to build only [coroutines_scale](#coroutine-load) and its dependencies and check 20,000 coroutines. The default GitHub Actions jobs run the regular group.
 
@@ -152,7 +152,11 @@ xmake run flags_config --help
 xmake run flags_config -v
 xmake run flags_config --mkconf
 xmake run flags_config --count=invalid
+xmake run flags_config --count=4294967295
+xmake run flags_config --count=18446744069414584321
 ```
+
+The largest 32-bit unsigned count prints `count=4294967295`. The last argument used to wrap to 1. Expect `out of range: 18446744069414584321` and no `label=` line. The parser exits with status 0 in both cases, so the runner also checks the output.
 
 The default count is `3`. The sample config sets it to `8`, and `-n=12` overrides it while retaining `label=from-config`. coost also returns the config filename in the positional argument list. The worker lines can appear in either order. The generator writes `flags_config.conf` next to the executable when launched by xmake. On this coost revision, an invalid flag value prints a diagnostic and exits with status zero before the application prints its settings.
 
@@ -269,11 +273,18 @@ The version is `cli_skeleton 1.0`. The [sample configuration](examples/data/cli.
 ```powershell
 xmake build strings_and_numbers
 xmake run strings_and_numbers
+xmake run strings_and_numbers --empty-pattern
+xmake run strings_and_numbers --stou32
+xmake run strings_and_numbers --stou64
 xmake build json_roundtrip
 xmake run json_roundtrip
 xmake run json_roundtrip examples/data/job.json
 xmake run json_roundtrip examples/data/job-controls.json
 ```
+
+With `--empty-pattern`, an empty string prints `contains=false` before and after `reserve(16)` and after `clear()`. On `abc`, the empty pattern matches at positions 0 and 1. Both `find` and `ifind` return `npos` at `size()` because coost requires the start to be inside the string. The `literal`, `co` and `std` fields show whether each overload passed the checks.
+
+The `--stou32` and `--stou64` modes print each input, value and error code. Expect `boundaries verified=true`. The suffix K or k multiplies the magnitude by 1024. For example, `4194303K` fits in 32 bits and `4194304k` returns 0 with `ERANGE`. A leading minus applies unsigned negation when the magnitude fits. For instance, `-1` converts to the maximum unsigned value. A failed check exits with 1.
 
 The strings example checks both self-append overloads, embedded null bytes, and numeric parsing. The JSON example defaults to `examples/data/job.json`, sets `enabled` to `true`, and adds an array at `metadata.tags`. To try error handling, pass a file containing malformed JSON, an object without `name`, or an object whose `name` or `retries` has the wrong type. Each case prints a diagnostic and exits with status 2.
 
@@ -590,4 +601,4 @@ The original examples, sample data, build and verification scripts, and document
 
 You may use, modify, and redistribute these materials, including in commercial projects. Include the copyright and permission notices from `LICENSE` in all copies or substantial portions. The software is provided without warranty.
 
-The build uses a separate checkout of coost. Before distributing binaries that include coost, review [coost's license and third-party notices](https://github.com/aqpanaciy/coost/blob/0ee31c1245c2f50e2688f0f623693f71553ce4d3/LICENSE.md) for the components you distribute.
+The build uses a separate checkout of coost. Before distributing binaries that include coost, review [coost's license and third-party notices](https://github.com/aqpanaciy/coost/blob/dd7760f52268083d7bc876d22e754902f8e3460f/LICENSE.md) for the components you distribute.

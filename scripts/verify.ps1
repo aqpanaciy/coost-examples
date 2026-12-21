@@ -186,6 +186,8 @@ function Invoke-Suite {
         'examples/data/flags.conf', '-n=12', '--workers', 'input.txt')
     # This coost revision reports malformed flag values but exits successfully.
     Invoke-Example flags_config 'invalid value: invalid' -Case invalid -Arguments '--count=invalid' -Reject 'label='
+    Invoke-Example flags_config 'label=default count=4294967295 workers=false' -Case uint32-max -Arguments '--count=4294967295'
+    Invoke-Example flags_config 'out of range: 18446744069414584321' -Case uint32-overflow -Arguments '--count=18446744069414584321' -Reject 'label='
     Invoke-Example flags_config -Case lifecycle-default -Arguments 'lifecycle' -Expect @(
         'before=3 after=3', 'label=default count=3 workers=false')
     Invoke-Example flags_config -Case lifecycle-config -Arguments @('lifecycle', 'input.txt') -Expect @(
@@ -213,6 +215,10 @@ function Invoke-Suite {
     Invoke-Example fs_deep_dive @('Cannot open drafts/note.txt', 'cleanup=true') -Case missing -Arguments '--missing' -ExitCode 2
 
     Invoke-Example strings_and_numbers @('self-append: abcbc / abcbc', 'binary size=5', 'invalid input detected')
+    Invoke-Example strings_and_numbers @('default contains=false', 'reserved contains=false',
+        'abc contains=true', 'cleared contains=false') -Case empty-pattern -Arguments '--empty-pattern'
+    Invoke-Example strings_and_numbers '--stou32 boundaries verified=true' -Case stou32 -Arguments '--stou32'
+    Invoke-Example strings_and_numbers '--stou64 boundaries verified=true' -Case stou64 -Arguments '--stou64'
     Invoke-Example json_roundtrip @('"enabled":true', 'JSON round-trip verified')
     if (!$listing) { Set-Content "$work/invalid.json" '{' }
     Invoke-Example json_roundtrip 'Invalid JSON:' -Case invalid -Arguments 'invalid.json' -ExitCode 2

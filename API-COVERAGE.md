@@ -53,7 +53,7 @@ The [JSON service](README.md#json-service) combines `flag.h`, `co.h`, `json.h`, 
 The [catalog check](scripts/check-catalog.ps1) checks header names and example links. It does not infer operation coverage from includes. The tables below describe a subset of operations checked by [verify.ps1](scripts/verify.ps1). Use the target and case names to find the corresponding records in `summary.json`.
 
 - **Contract** checks behavior documented by the public API or the standard container type.
-- **Observed** checks behavior of [coost 0ee31c1](https://github.com/aqpanaciy/coost/tree/0ee31c1245c2f50e2688f0f623693f71553ce4d3). Recheck it when changing the pin.
+- **Observed** checks behavior of [coost dd7760f](https://github.com/aqpanaciy/coost/tree/dd7760f52268083d7bc876d22e754902f8e3460f). Recheck it when changing the pin.
 - **Example** checks a rule chosen by this application.
 
 ### [flags_config](examples/flags_config.cc)
@@ -66,7 +66,15 @@ The [catalog check](scripts/check-catalog.ps1) checks header names and example l
 | `flag::hide`, `flag::unhide` | `help-hidden`, `help-restored` | Only ordinary help lists `workers`. Both help screens list `count`. Visibility alone does not validate values. | Contract |
 | `flag::set_program_version` | `version` | Standalone `--version` prints `flags_config 1.0`. | Observed |
 | Invalid numeric input | `lifecycle-invalid` | Parser emits a diagnostic and exits with 0 before the after callback. | Observed |
+| Unsigned `--count` | `uint32-max`, `uint32-overflow` | Accept 4294967295. For 18446744069414584321 require a range diagnostic and no settings line even though the parser exits with 0. | Observed |
 | Positive count rule | `lifecycle-zero` | Zero parses successfully, then the subcommand rejects it with exit code 2. | Example |
+
+### [strings_and_numbers](examples/strings_and_numbers.cc)
+
+| Operation | Runner case | Checked result and limit | Status |
+| --- | --- | --- | --- |
+| `find`, `ifind`, `contains` | `empty-pattern` | An empty pattern matches only at positions below the string size. Compare C strings, coost strings and standard strings before and after reserving or clearing storage. | Observed |
+| `stou32`, `stou64` | `stou32`, `stou64` | Check the value and error code at decimal and hexadecimal boundaries, including leading whitespace, signs and K/k scaling. Reject an excessive magnitude with `ERANGE` before narrowing or scaling. | Observed |
 
 ### [random_values](examples/random_values.cc)
 
@@ -176,7 +184,7 @@ The runner adds `-1` and `-2` to the case names below. Both passes check that th
 
 ### Independent checks in coost-docs
 
-Compared with the [API inventory at 56c9973](https://github.com/aqpanaciy/coost-docs/blob/56c9973/coverage/api.csv) using the previous coost revision `c64b156`. The JSON regression cases above use the updated pin. These tests run separately from the example suite.
+Compared with the [API inventory at 56c9973](https://github.com/aqpanaciy/coost-docs/blob/56c9973/coverage/api.csv) using coost `c64b156`. The JSON, substring search and unsigned conversion regression cases above use the current pin. These tests run separately from the example suite.
 
 - [CLI tests](https://github.com/aqpanaciy/coost-docs/blob/56c9973/tests/system/application.cc) cover defaults, a configured path and an alias override. A [child process](https://github.com/aqpanaciy/coost-docs/blob/56c9973/tests/system/process.cc) checks invalid input. The example adds callback traces, help visibility and application validation.
 - [Random tests](https://github.com/aqpanaciy/coost-docs/blob/56c9973/tests/system/vectors.cc) compare seeded outputs with an independent calculation and fixed values. The example compares two live states per generator.
