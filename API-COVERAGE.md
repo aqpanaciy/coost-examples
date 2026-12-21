@@ -53,7 +53,7 @@ The [JSON service](README.md#json-service) combines `flag.h`, `co.h`, `json.h`, 
 The [catalog check](scripts/check-catalog.ps1) checks header names and example links. It does not infer operation coverage from includes. The tables below describe a subset of operations checked by [verify.ps1](scripts/verify.ps1). Use the target and case names to find the corresponding records in `summary.json`.
 
 - **Contract** checks behavior documented by the public API or the standard container type.
-- **Observed** checks behavior of [coost dd7760f](https://github.com/aqpanaciy/coost/tree/dd7760f52268083d7bc876d22e754902f8e3460f). Recheck it when changing the pin.
+- **Observed** checks behavior of [coost da8f57a](https://github.com/aqpanaciy/coost/tree/da8f57aaa8426134710830d42407de62d3b5773f). Recheck it when changing the pin.
 - **Example** checks a rule chosen by this application.
 
 ### [flags_config](examples/flags_config.cc)

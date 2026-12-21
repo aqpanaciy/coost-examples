@@ -19,7 +19,7 @@ The network examples use loopback. For the regular suite, keep TCP ports 24601, 
 
 ## Build and run
 
-xmake builds `libco` and the code generator from a sibling checkout at `../coost`. The [pinned revision](scripts/coost.rev) of [aqpanaciy/coost](https://github.com/aqpanaciy/coost), a fork of [idealvin/coost](https://github.com/idealvin/coost), includes the IPv6 server shutdown fix needed by the TCP echo example and regression tests for that fix. It also includes the [JSON string comparison and escaping fix](https://github.com/aqpanaciy/coost/commit/0ee31c1245c2f50e2688f0f623693f71553ce4d3), [empty substring search fix](https://github.com/aqpanaciy/coost/commit/ad332dd9e4c3bb874ee186a33f73a6b70d953aa0) and [unsigned overflow checks](https://github.com/aqpanaciy/coost/commit/dd7760f52268083d7bc876d22e754902f8e3460f).
+xmake builds `libco` and the code generator from a sibling checkout at `../coost`. For coost-examples 0.1.3, [scripts/coost.rev](scripts/coost.rev) pins [aqpanaciy/coost at `da8f57a`](https://github.com/aqpanaciy/coost/tree/da8f57aaa8426134710830d42407de62d3b5773f), a fork of [idealvin/coost](https://github.com/idealvin/coost).
 
 Start in the root of a fresh copy of `coost-examples` in PowerShell. If `../coost` already exists, skip the clone and checkout commands and run the verification script below. If verification fails, use a fresh workspace to preserve your existing checkout.
 
@@ -601,4 +601,4 @@ The original examples, sample data, build and verification scripts, and document
 
 You may use, modify, and redistribute these materials, including in commercial projects. Include the copyright and permission notices from `LICENSE` in all copies or substantial portions. The software is provided without warranty.
 
-The build uses a separate checkout of coost. Before distributing binaries that include coost, review [coost's license and third-party notices](https://github.com/aqpanaciy/coost/blob/dd7760f52268083d7bc876d22e754902f8e3460f/LICENSE.md) for the components you distribute.
+The build uses a separate checkout of coost. Before distributing binaries that include coost, review [coost's license and third-party notices](https://github.com/aqpanaciy/coost/blob/da8f57aaa8426134710830d42407de62d3b5773f/LICENSE.md) for the components you distribute.
