@@ -19,7 +19,7 @@ The network examples use loopback. For the regular suite, keep TCP ports 24601, 
 
 ## Build and run
 
-xmake builds `libco` and the code generator from a sibling checkout at `../coost`. For coost-examples 0.1.3, [scripts/coost.rev](scripts/coost.rev) pins [aqpanaciy/coost at `da8f57a`](https://github.com/aqpanaciy/coost/tree/da8f57aaa8426134710830d42407de62d3b5773f), a fork of [idealvin/coost](https://github.com/idealvin/coost).
+xmake builds `libco` and the code generator from a sibling checkout at `../coost`. For coost-examples 0.1.4, [scripts/coost.rev](scripts/coost.rev) pins [aqpanaciy/coost at `a9f4d39`](https://github.com/aqpanaciy/coost/tree/a9f4d39282e74dd9e7f0da972a4ca77518ddd963), a fork of [idealvin/coost](https://github.com/idealvin/coost).
 
 Start in the root of a fresh copy of `coost-examples` in PowerShell. If `../coost` already exists, skip the clone and checkout commands and run the verification script below. If verification fails, use a fresh workspace to preserve your existing checkout.
 
@@ -601,4 +601,4 @@ The original examples, sample data, build and verification scripts, and document
 
 You may use, modify, and redistribute these materials, including in commercial projects. Include the copyright and permission notices from `LICENSE` in all copies or substantial portions. The software is provided without warranty.
 
-The build uses a separate checkout of coost. Before distributing binaries that include coost, review [coost's license and third-party notices](https://github.com/aqpanaciy/coost/blob/da8f57aaa8426134710830d42407de62d3b5773f/LICENSE.md) for the components you distribute.
+The build uses a separate checkout of coost. Before distributing binaries that include coost, review [coost's license and third-party notices](https://github.com/aqpanaciy/coost/blob/a9f4d39282e74dd9e7f0da972a4ca77518ddd963/LICENSE.md) for the components you distribute.
